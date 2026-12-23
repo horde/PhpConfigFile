@@ -97,6 +97,29 @@ class FormatterIntegrationTest extends TestCase
         unlink($path);
     }
 
+    public function testClassicRoundTripPreservesQuotedStringsAndFloats(): void
+    {
+        $path = $this->getTempFile();
+        $file = new PhpConfigFile($path, formatter: new ClassicHordeFormatter());
+        $original = [
+            'conf' => [
+                'quoted' => 'say "hi"',
+                'unit_float' => 1.0,
+                'precise_float' => 123456789.123456789,
+            ],
+        ];
+
+        $file->writeConfigFile($original);
+        $file->readConfigFile();
+        $parsed = $file->parseContent();
+
+        $this->assertSame($original['conf']['quoted'], $parsed['conf']['quoted']);
+        $this->assertSame($original['conf']['unit_float'], $parsed['conf']['unit_float']);
+        $this->assertSame($original['conf']['precise_float'], $parsed['conf']['precise_float']);
+
+        unlink($path);
+    }
+
     public function testRoundTripModernFormat(): void
     {
         $path = $this->getTempFile();
@@ -193,6 +216,32 @@ class FormatterIntegrationTest extends TestCase
         $this->assertStringContainsString('// Post-footer comment', $content);
         $this->assertStringContainsString("\$postvar = 'preserved';", $content);
         $this->assertStringContainsString("\$conf['key'] = 'value';", $content);
+
+        unlink($path);
+    }
+
+    public function testRepeatedWritesDoNotAccumulateBoundaryNewlines(): void
+    {
+        $path = $this->getTempFile();
+        file_put_contents(
+            $path,
+            "<?php\n// Pre-header\n\$prevar = 'preserved';\n/* BEGIN */\n\$old = 'data';\n/* END */\n// Post-footer\n\$postvar = 'preserved';\n"
+        );
+
+        $file = new PhpConfigFile(
+            $path,
+            header: '/* BEGIN */',
+            footer: '/* END */',
+            formatter: new ClassicHordeFormatter()
+        );
+        $file->readConfigFile();
+        $file->writeConfigFile(['conf' => ['key' => 'value']]);
+        $first = file_get_contents($path);
+        $file->readConfigFile();
+        $file->writeConfigFile(['conf' => ['key' => 'value']]);
+        $second = file_get_contents($path);
+
+        $this->assertSame($first, $second);
 
         unlink($path);
     }

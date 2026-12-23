@@ -36,10 +36,10 @@ class LiteralCodeTest extends TestCase
         $this->assertEquals('defined("DEBUG") ? 1 : 0', $literal->getCode());
     }
 
-    public function testIsReadonly(): void
+    public function testCodePropertyIsReadonly(): void
     {
         $literal = new LiteralCode('test');
         $reflection = new ReflectionClass($literal);
-        $this->assertTrue($reflection->isReadOnly());
+        $this->assertTrue($reflection->getProperty('code')->isReadOnly());
     }
 }

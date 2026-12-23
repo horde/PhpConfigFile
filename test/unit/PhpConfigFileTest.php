@@ -155,6 +155,110 @@ class PhpConfigFileTest extends TestCase
         unlink($path);
     }
 
+    public function testLiteralReadModeUsesEffectiveValueForOverlappingAssignments(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$conf['a'] = LOG_USER;
+$conf['a'] = 'x';
+$conf['array'] = ['x' => 1, 'y' => 2];
+$conf['array']['x'] = 5;
+PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertSame('x', $parsed['conf']['a']);
+        $this->assertSame(5, $parsed['conf']['array']['x']);
+        $this->assertSame(2, $parsed['conf']['array']['y']);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeDoesNotWrapArrayValues(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$conf['array'] = ['first'];
+PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+        $parsed['conf']['array'][] = 'second';
+
+        $this->assertSame(['first', 'second'], $parsed['conf']['array']);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeIgnoresCommentsBeforeAssignmentTerminator(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$conf['value'] = LOG_USER // Keep the expression
+;
+PHP);
+
+        $file = new PhpConfigFile($path, formatter: new \Horde\PhpConfigFile\Formatter\ClassicHordeFormatter());
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+        $file->writeConfigFile(['conf' => $parsed['conf']]);
+
+        $written = file_get_contents($path);
+        $this->assertIsString($written);
+        $this->assertStringContainsString("\$conf['value'] = LOG_USER;", $written);
+
+        $file->readConfigFile();
+        $this->assertSame(LOG_USER, $file->parseContent()['conf']['value']);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeDoesNotPreserveCompoundStrings(): void
+    {
+        $_SERVER['SERVER_NAME'] = 'literal-test-host';
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$conf['value'] = 'http://' . $_SERVER['SERVER_NAME'];
+PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertSame('http://literal-test-host', $parsed['conf']['value']);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModePreservesModernArrayExpressionsOnSecondPass(): void
+    {
+        $_SERVER['SERVER_NAME'] = 'literal-test-host';
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$conf = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
+PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+        $file->writeConfigFile(['conf' => $parsed['conf']]);
+        $file->readConfigFile();
+        $secondPass = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertInstanceOf(LiteralCode::class, $secondPass['conf']['name']);
+        $this->assertSame(
+            "\$_SERVER['SERVER_NAME'] ?? 'localhost'",
+            $secondPass['conf']['name']->getCode()
+        );
+        $this->assertInstanceOf(LiteralCode::class, $secondPass['conf']['umask']);
+        $this->assertSame('077', $secondPass['conf']['umask']->getCode());
+
+        unlink($path);
+    }
+
     public function testWriteEmptyFileWithHeaderAndFooter(): void
     {
         $file = new PhpConfigFile(
@@ -218,5 +322,13 @@ class PhpConfigFileTest extends TestCase
         $this->assertNotEmpty($file->getContentBeforeHeader());
         $this->assertNotEmpty($file->getContentAfterFooter());
         $this->assertNotEmpty($file->getContentBetweenHeaderAndFooter());
+    }
+
+    private function writeLiteralFixture(string $content): string
+    {
+        $path = sys_get_temp_dir() . '/phpconfigfile_literal_' . uniqid() . '.php';
+        file_put_contents($path, $content);
+
+        return $path;
     }
 }

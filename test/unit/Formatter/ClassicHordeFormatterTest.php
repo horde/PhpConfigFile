@@ -74,6 +74,22 @@ class ClassicHordeFormatterTest extends TestCase
         $this->assertStringContainsString("\$conf['timeout'] = 60 * 60;", $result);
     }
 
+    public function testFormatLiteralCodeAfterItsConfigDependency(): void
+    {
+        $formatter = new ClassicHordeFormatter();
+        $result = $formatter->format([
+            'conf' => [
+                'b' => new LiteralCode("\$conf['z'] . '/x'"),
+                'z' => '/var',
+            ],
+        ]);
+
+        $this->assertLessThan(
+            strpos($result, "\$conf['b']"),
+            strpos($result, "\$conf['z']")
+        );
+    }
+
     public function testNumericKeysUnquoted(): void
     {
         $formatter = new ClassicHordeFormatter();
@@ -219,7 +235,7 @@ class ClassicHordeFormatterTest extends TestCase
     {
         $formatter = new ClassicHordeFormatter();
         $result = $formatter->format(['conf' => ['zero' => 0.0]]);
-        $this->assertStringContainsString("\$conf['zero'] = 0;", $result);
+        $this->assertStringContainsString("\$conf['zero'] = 0.0;", $result);
     }
 
     public function testNegativeNumbers(): void
@@ -248,8 +264,7 @@ class ClassicHordeFormatterTest extends TestCase
     {
         $formatter = new ClassicHordeFormatter();
         $result = $formatter->format(['conf' => ['key' => 'value "quoted"']]);
-        // addslashes() escapes double quotes
-        $this->assertStringContainsString('value \"quoted\"', $result);
+        $this->assertStringContainsString('value "quoted"', $result);
     }
 
     public function testNewlineInValue(): void

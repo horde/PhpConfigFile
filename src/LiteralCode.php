@@ -29,10 +29,10 @@ use Stringable;
  * // Output: $conf['log_level'] = Horde_Log::DEBUG;
  * //         $conf['timeout'] = 60 * 60;
  */
-final readonly class LiteralCode implements Stringable
+final class LiteralCode implements Stringable
 {
     public function __construct(
-        private string $code,
+        private readonly string $code,
     ) {}
 
     public function __toString(): string
