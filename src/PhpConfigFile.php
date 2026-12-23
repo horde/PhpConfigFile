@@ -160,12 +160,16 @@ class PhpConfigFile
     private function applyLiteralCode(array $parsed, string $content): array
     {
         $target =& $parsed;
-        if (isset($parsed['conf']) && is_array($parsed['conf'])) {
+        if (array_key_exists('conf', $parsed) && is_array($parsed['conf'])) {
             $target =& $parsed['conf'];
         }
 
-        foreach ($this->literalAssignments($content) as $assignment) {
-            if (!$assignment['literal'] || !$this->hasPath($target, $assignment['path'])) {
+        $assignments = $this->literalAssignments($content);
+        foreach ($assignments as $index => $assignment) {
+            if (!$assignment['literal']
+                || !$this->hasPath($target, $assignment['path'])
+                || $this->pathIsAssignedElsewhere($assignments, $index)
+            ) {
                 continue;
             }
 
@@ -209,10 +213,6 @@ class PhpConfigFile
                 $path[] = $key;
             }
 
-            if ($path === []) {
-                continue;
-            }
-
             $cursor = $this->skipWhitespace($tokens, $cursor);
             if (($tokens[$cursor] ?? null) !== '=') {
                 continue;
@@ -220,6 +220,13 @@ class PhpConfigFile
 
             [$expression, $cursor] = $this->readExpression($tokens, $cursor + 1);
             if ($expression === '') {
+                continue;
+            }
+            if ($path === []) {
+                foreach ($this->literalArrayAssignments($expression) as $assignment) {
+                    $assignments[] = $assignment;
+                }
+                $i = $cursor;
                 continue;
             }
 
@@ -232,6 +239,171 @@ class PhpConfigFile
         }
 
         return $assignments;
+    }
+
+    /**
+     * @return list<array{path: list<string|int>, code: string, literal: bool}>
+     */
+    private function literalArrayAssignments(string $expression, array $prefix = []): array
+    {
+        $expression = trim($expression);
+        if (!str_starts_with($expression, '[') || !str_ends_with($expression, ']')) {
+            return [];
+        }
+
+        $assignments = [];
+        foreach ($this->splitArrayEntries(substr($expression, 1, -1)) as $entry) {
+            $arrow = $this->findTopLevelArrow($entry);
+            if ($arrow === null) {
+                continue;
+            }
+            $key = $this->parseArrayKey(substr($entry, 0, $arrow));
+            if ($key === null) {
+                continue;
+            }
+            $value = trim(substr($entry, $arrow + 2));
+            $path = [...$prefix, $key];
+            if (str_starts_with($value, '[')) {
+                $assignments = [
+                    ...$assignments,
+                    ...$this->literalArrayAssignments($value, $path),
+                ];
+                continue;
+            }
+            $assignments[] = [
+                'path' => $path,
+                'code' => $value,
+                'literal' => $this->isLiteralExpression($value),
+            ];
+        }
+
+        return $assignments;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function splitArrayEntries(string $value): array
+    {
+        $entries = [];
+        $start = 0;
+        $depth = 0;
+        $quote = null;
+        $escaped = false;
+        $length = strlen($value);
+        for ($index = 0; $index < $length; $index++) {
+            $character = $value[$index];
+            if ($quote !== null) {
+                if ($escaped) {
+                    $escaped = false;
+                } elseif ($character === '\\') {
+                    $escaped = true;
+                } elseif ($character === $quote) {
+                    $quote = null;
+                }
+                continue;
+            }
+            if ($character === "'" || $character === '"') {
+                $quote = $character;
+            } elseif (in_array($character, ['[', '(', '{'], true)) {
+                $depth++;
+            } elseif (in_array($character, [']', ')', '}'], true)) {
+                $depth--;
+            } elseif ($character === ',' && $depth === 0) {
+                $entries[] = trim(substr($value, $start, $index - $start));
+                $start = $index + 1;
+            }
+        }
+        $entries[] = trim(substr($value, $start));
+
+        return array_values(array_filter($entries, static fn (string $entry): bool => $entry !== ''));
+    }
+
+    private function findTopLevelArrow(string $value): ?int
+    {
+        $depth = 0;
+        $quote = null;
+        $escaped = false;
+        $length = strlen($value);
+        for ($index = 0; $index < $length - 1; $index++) {
+            $character = $value[$index];
+            if ($quote !== null) {
+                if ($escaped) {
+                    $escaped = false;
+                } elseif ($character === '\\') {
+                    $escaped = true;
+                } elseif ($character === $quote) {
+                    $quote = null;
+                }
+                continue;
+            }
+            if ($character === "'" || $character === '"') {
+                $quote = $character;
+            } elseif (in_array($character, ['[', '(', '{'], true)) {
+                $depth++;
+            } elseif (in_array($character, [']', ')', '}'], true)) {
+                $depth--;
+            } elseif ($character === '=' && $value[$index + 1] === '>' && $depth === 0) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    private function parseArrayKey(string $key): string|int|null
+    {
+        $key = trim($key);
+        if ($key === '') {
+            return null;
+        }
+        if (($key[0] === "'" && substr($key, -1) === "'")
+            || ($key[0] === '"' && substr($key, -1) === '"')) {
+            return stripcslashes(substr($key, 1, -1));
+        }
+        if (preg_match('/^-?\d+$/', $key)) {
+            return (int) $key;
+        }
+
+        return null;
+    }
+
+    /**
+     * Handle multiple assignments to the same key
+     *
+     * TODO: This is probably naive/incomplete. Needs proper coverage with many scenarios to find out what we are missing.
+     *
+     * @param list<array{path: list<string|int>, code: string, literal: bool}> $assignments
+     */
+    private function pathIsAssignedElsewhere(array $assignments, int $current): bool
+    {
+        $path = $assignments[$current]['path'];
+        foreach ($assignments as $index => $assignment) {
+            if ($index === $current) {
+                continue;
+            }
+            if ($this->pathsOverlap($path, $assignment['path'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<string|int> $left
+     * @param list<string|int> $right
+     */
+    private function pathsOverlap(array $left, array $right): bool
+    {
+        $length = min(count($left), count($right));
+        for ($index = 0; $index < $length; $index++) {
+            if ($left[$index] !== $right[$index]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -292,6 +464,11 @@ class PhpConfigFile
 
         for (; $index < $count; $index++) {
             $token = $tokens[$index];
+            if (is_array($token)
+                && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)
+            ) {
+                continue;
+            }
             $text = is_array($token) ? $token[1] : $token;
 
             if ($text === ';' && $depth === 0) {
@@ -310,7 +487,7 @@ class PhpConfigFile
 
     private function isLiteralExpression(string $expression): bool
     {
-        if ($expression === '[]' || preg_match('/^array\s*\(\s*\)$/i', $expression)) {
+        if (preg_match('/^(?:\[\s*.*\s*\]|array\s*\(.*\))$/is', $expression)) {
             return false;
         }
         if (preg_match('/^(true|false|null)$/i', $expression)) {
@@ -320,7 +497,7 @@ class PhpConfigFile
             && !preg_match('/^0\d+$/', ltrim($expression, '+-'))) {
             return false;
         }
-        if (preg_match('/^(["\']).*\1$/s', $expression)) {
+        if (str_starts_with($expression, "'") || str_starts_with($expression, '"')) {
             return false;
         }
 
@@ -377,13 +554,17 @@ class PhpConfigFile
             ?? new ModernArrayFormatter();
 
         // Convert the array back to a string
-        $configContent = "<?php\n"
-        . $this->contentBeforeHeader . "\n"
-        . $this->header . "\n"
-        . $activeFormatter->format($config)
-        . "\n"
-        . $this->footer . "\n"
-        . $this->contentAfterFooter;
+        $sections = ['<?php'];
+        if (trim($this->contentBeforeHeader) !== '') {
+            $sections[] = rtrim($this->contentBeforeHeader, "\r\n");
+        }
+        $sections[] = (string) $this->header;
+        $sections[] = rtrim($activeFormatter->format($config), "\r\n");
+        $sections[] = (string) $this->footer;
+        if (trim($this->contentAfterFooter) !== '') {
+            $sections[] = ltrim($this->contentAfterFooter, "\r\n");
+        }
+        $configContent = implode("\n", $sections) . "\n";
 
         // Write the content back to the file
         file_put_contents((string) $this->configFilePath, $configContent);

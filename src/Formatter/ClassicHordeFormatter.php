@@ -20,10 +20,13 @@ use function is_bool;
 use function is_int;
 use function is_float;
 use function is_string;
-use function ksort;
 use function addslashes;
 use function array_shift;
+use function array_keys;
 use function get_debug_type;
+use function preg_match_all;
+use function str_replace;
+use function var_export;
 
 /**
  * Classic Horde config formatter
@@ -66,7 +69,7 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
 
         if (is_array($value)) {
             // Sort keys alphabetically for deterministic output
-            ksort($value);
+            $keys = $this->orderedKeys($value);
 
             if ($value === []) {
                 return $this->formatLeafAssignment($keyPath, []);
@@ -74,8 +77,8 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
 
             // Recursively process nested arrays
             $output = '';
-            foreach ($value as $subKey => $subValue) {
-                $output .= $this->formatValue($subKey, $keyPath, $subValue);
+            foreach ($keys as $subKey) {
+                $output .= $this->formatValue($subKey, $keyPath, $value[$subKey]);
             }
             return $output;
         }
@@ -112,6 +115,54 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
     }
 
     /**
+     * @param array<mixed> $value
+     * @return list<string|int>
+     */
+    private function orderedKeys(array $value): array
+    {
+        $keys = array_keys($value);
+        usort($keys, static fn (string|int $left, string|int $right): int => $left <=> $right);
+        $dependencies = [];
+
+        foreach ($value as $key => $item) {
+            if (!$item instanceof LiteralCode) {
+                continue;
+            }
+            preg_match_all(
+                '/\$conf\s*\[\s*([\'"])([^\'"]+)\1\s*\]/',
+                $item->getCode(),
+                $matches
+            );
+            foreach ($matches[2] as $dependency) {
+                if (array_key_exists($dependency, $value) && $dependency !== $key) {
+                    $dependencies[$key][] = $dependency;
+                }
+            }
+        }
+
+        $ordered = [];
+        $visiting = [];
+        $visited = [];
+        $visit = function (string|int $key) use (&$visit, &$ordered, &$visiting, &$visited, $dependencies): void {
+            if (isset($visited[$key]) || isset($visiting[$key])) {
+                return;
+            }
+            $visiting[$key] = true;
+            foreach ($dependencies[$key] ?? [] as $dependency) {
+                $visit($dependency);
+            }
+            unset($visiting[$key]);
+            $visited[$key] = true;
+            $ordered[] = $key;
+        };
+        foreach ($keys as $key) {
+            $visit($key);
+        }
+
+        return $ordered;
+    }
+
+    /**
      * Format a scalar value for PHP output
      *
      * @param mixed $value Value to format
@@ -128,11 +179,14 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
         if (is_bool($value)) {
             return $value ? 'true' : 'false';
         }
-        if (is_int($value) || is_float($value)) {
+        if (is_int($value)) {
             return (string) $value;
         }
+        if (is_float($value)) {
+            return var_export($value, true);
+        }
         if (is_string($value)) {
-            return "'" . addslashes($value) . "'";
+            return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
         }
         if ($value === null) {
             return 'null';
