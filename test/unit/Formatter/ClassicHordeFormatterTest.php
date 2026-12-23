@@ -132,19 +132,18 @@ class ClassicHordeFormatterTest extends TestCase
         $this->assertLessThan($posZ, $posA, 'Nested key "a" should come before "z"');
     }
 
-    public function testEmptyArrayProducesNoOutput(): void
+    public function testEmptyArrayIsEmitted(): void
     {
         $formatter = new ClassicHordeFormatter();
         $result = $formatter->format(['conf' => ['empty' => []]]);
-        $this->assertStringNotContainsString('empty', $result, 'Empty arrays should produce no output');
-        $this->assertEquals('', $result);
+        $this->assertSame("\$conf['empty'] = [];\n", $result);
     }
 
-    public function testNestedEmptyArraysProduceNoOutput(): void
+    public function testNestedEmptyArraysAreEmitted(): void
     {
         $formatter = new ClassicHordeFormatter();
         $result = $formatter->format(['conf' => ['section' => ['subsection' => []]]]);
-        $this->assertEquals('', $result);
+        $this->assertSame("\$conf['section']['subsection'] = [];\n", $result);
     }
 
     public function testThrowsExceptionForNonScalarLeafValue(): void

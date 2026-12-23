@@ -12,9 +12,14 @@ declare(strict_types=1);
 namespace Horde\PhpConfigFile\Formatter;
 
 use Horde\PhpConfigFile\ConfigFormatterInterface;
+use Horde\PhpConfigFile\LiteralCode;
 
-use function var_export;
 use function is_array;
+use function is_bool;
+use function is_float;
+use function is_int;
+use function is_string;
+use function var_export;
 
 /**
  * Modern PHP array formatter using var_export()
@@ -31,13 +36,45 @@ class ModernArrayFormatter implements ConfigFormatterInterface
     {
         $output = '';
         foreach ($config as $key => $value) {
-            if (is_array($value)) {
-                $output .= '$' . $key . ' = ' . var_export($value, true) . ";\n";
-            } else {
-                // Scalar values as string (original behavior)
-                $output .= '$' . $key . " = '" . $value . "';\n";
-            }
+            $output .= '$' . $key . ' = ' . $this->formatValue($value) . ";\n";
         }
         return $output;
+    }
+
+    private function formatValue(mixed $value): string
+    {
+        if ($value instanceof LiteralCode) {
+            return $value->getCode();
+        }
+        if (is_array($value)) {
+            if (!$this->containsLiteralCode($value)) {
+                return var_export($value, true);
+            }
+            $formatted = [];
+            foreach ($value as $key => $item) {
+                $formatted[] = var_export($key, true) . ' => ' . $this->formatValue($item);
+            }
+            return '[' . implode(', ', $formatted) . ']';
+        }
+        if (is_bool($value) || is_int($value) || is_float($value) || $value === null) {
+            return var_export($value, true);
+        }
+        if (is_string($value)) {
+            return var_export($value, true);
+        }
+
+        return var_export($value, true);
+    }
+
+    private function containsLiteralCode(array $value): bool
+    {
+        foreach ($value as $item) {
+            if ($item instanceof LiteralCode
+                || (is_array($item) && $this->containsLiteralCode($item))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
