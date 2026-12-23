@@ -109,19 +109,27 @@ class PhpConfigFile
     /**
      * Parse the content between the header and footer into an array
      * @param string $area The area to parse from. Can be 'contentBetweenHeaderAndFooter', 'contentBeforeHeader', 'contentAfterFooter', or 'content'.
+     * @param string $variable Which PHP variable name to be read in LiteralCode mode.
      * @return array<mixed> The parsed content as an array
      * @throws InvalidArgumentException If the area is invalid
      */
-    public function parseContent(string $area = 'content', ReadMode $mode = ReadMode::EffectiveValue): array
+    public function parseContent(
+        string $area = 'content',
+        ReadMode $mode = ReadMode::EffectiveValue,
+        string $variable = 'conf'
+    ): array
     {
         if (!in_array($area, ['contentBetweenHeaderAndFooter', 'contentBeforeHeader', 'contentAfterFooter', 'content'])) {
             throw new InvalidArgumentException("Invalid area to parse from: $area");
+        }
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $variable)) {
+            throw new InvalidArgumentException("Invalid variable name: $variable");
         }
 
         $content = $this->{$area};
         $parsed = $this->evaluateContent($content);
         if ($mode === ReadMode::LiteralCode) {
-            $parsed = $this->applyLiteralCode($parsed, $content);
+            $parsed = $this->applyLiteralCode($parsed, $content, $variable);
         }
 
         return $parsed;
@@ -157,14 +165,14 @@ class PhpConfigFile
      * @param array<mixed> $parsed
      * @return array<mixed>
      */
-    private function applyLiteralCode(array $parsed, string $content): array
+    private function applyLiteralCode(array $parsed, string $content, string $variable): array
     {
         $target =& $parsed;
-        if (array_key_exists('conf', $parsed) && is_array($parsed['conf'])) {
-            $target =& $parsed['conf'];
+        if (array_key_exists($variable, $parsed) && is_array($parsed[$variable])) {
+            $target =& $parsed[$variable];
         }
 
-        $assignments = $this->literalAssignments($content);
+        $assignments = $this->literalAssignments($content, $variable);
         foreach ($assignments as $index => $assignment) {
             if (!$assignment['literal']
                 || !$this->hasPath($target, $assignment['path'])
@@ -186,14 +194,15 @@ class PhpConfigFile
     /**
      * @return list<array{path: list<string|int>, code: string, literal: bool}>
      */
-    private function literalAssignments(string $content): array
+    private function literalAssignments(string $content, string $variable): array
     {
         $tokens = token_get_all('<?php ' . $content);
         $assignments = [];
         $count = count($tokens);
+        $variableToken = '$' . $variable;
 
         for ($i = 0; $i < $count; $i++) {
-            if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_VARIABLE || $tokens[$i][1] !== '$conf') {
+            if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_VARIABLE || $tokens[$i][1] !== $variableToken) {
                 continue;
             }
 
