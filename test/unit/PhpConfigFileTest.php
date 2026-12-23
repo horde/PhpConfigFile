@@ -123,6 +123,63 @@ class PhpConfigFileTest extends TestCase
         $this->assertSame([], $parsed['conf']['portal']['fixed_blocks']);
     }
 
+    public function testLiteralReadModeSupportsCustomVariableName(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$config['name'] = $_SERVER['SERVER_NAME'] ?? 'localhost';
+$config['umask'] = 077;
+PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(
+            mode: ReadMode::LiteralCode,
+            variable: 'config'
+        );
+
+        $this->assertInstanceOf(LiteralCode::class, $parsed['config']['name']);
+        $this->assertSame(
+            "\$_SERVER['SERVER_NAME'] ?? 'localhost'",
+            $parsed['config']['name']->getCode()
+        );
+        $this->assertInstanceOf(LiteralCode::class, $parsed['config']['umask']);
+        $this->assertSame('077', $parsed['config']['umask']->getCode());
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeSupportsCustomVariableNameInModernArray(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$config = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
+PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(
+            mode: ReadMode::LiteralCode,
+            variable: 'config'
+        );
+
+        $this->assertInstanceOf(LiteralCode::class, $parsed['config']['name']);
+        $this->assertInstanceOf(LiteralCode::class, $parsed['config']['umask']);
+        $this->assertSame('077', $parsed['config']['umask']->getCode());
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeRejectsInvalidVariableName(): void
+    {
+        $file = new PhpConfigFile(__DIR__ . '/../fixtures/EmptyConfigFile.php');
+        $file->readConfigFile();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid variable name');
+        $file->parseContent(variable: 'not-valid');
+    }
+
     public function testLiteralReadModeRoundTripsExpressionsAndSurroundingContent(): void
     {
         $path = sys_get_temp_dir() . '/phpconfigfile_literal_' . uniqid() . '.php';
