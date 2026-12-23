@@ -35,7 +35,7 @@ use function get_debug_type;
  * - Alphabetical key sorting for deterministic output
  * - Numeric keys unquoted: $var[0] not $var['0']
  * - LiteralCode support for constants and expressions
- * - Empty arrays produce no output
+ * - Empty arrays produce empty array assignments ( $var['foo']['bar'] = []; )
  * - Only scalar values and LiteralCode supported at leaf level
  */
 class ClassicHordeFormatter implements ConfigFormatterInterface
@@ -67,6 +67,10 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
         if (is_array($value)) {
             // Sort keys alphabetically for deterministic output
             ksort($value);
+
+            if ($value === []) {
+                return $this->formatLeafAssignment($keyPath, []);
+            }
 
             // Recursively process nested arrays
             $output = '';
@@ -132,6 +136,9 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
         }
         if ($value === null) {
             return 'null';
+        }
+        if (is_array($value) && $value === []) {
+            return '[]';
         }
 
         // Reject non-scalar values

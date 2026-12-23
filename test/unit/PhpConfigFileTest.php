@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Horde\PhpConfigFile\Test\Unit;
 
 use Horde\PhpConfigFile\PhpConfigFile;
+use Horde\PhpConfigFile\LiteralCode;
+use Horde\PhpConfigFile\ReadMode;
 use PHPUnit\Framework\TestCase;
 use Stringable;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -88,6 +90,69 @@ class PhpConfigFileTest extends TestCase
         $allContent = $file->parseContent();
         $this->assertNotEmpty($allContent['conf']['sql']['hostspec']);
         $this->assertTrue($allContent['conf']['readwritesplit']);
+    }
+
+    public function testLiteralReadModePreservesExpressions(): void
+    {
+        $file = new PhpConfigFile(
+            configFilePath: __DIR__ . '/../fixtures/LiteralHordeFormat.php',
+            header: '/* CONFIG START */',
+            footer: '/* CONFIG END */'
+        );
+        $file->readConfigFile();
+        $parsed = $file->parseContent(
+            area: 'contentBetweenHeaderAndFooter',
+            mode: ReadMode::LiteralCode
+        );
+
+        $this->assertInstanceOf(
+            LiteralCode::class,
+            $parsed['conf']['server']['name']
+        );
+        $this->assertSame(
+            "\$_SERVER['SERVER_NAME'] ?? \$_SERVER['HTTP_HOST'] ?? 'localhost'",
+            $parsed['conf']['server']['name']->getCode()
+        );
+        $this->assertSame(
+            'E_ALL & ~E_NOTICE',
+            $parsed['conf']['debug_level']->getCode()
+        );
+        $this->assertSame('LOG_USER', $parsed['conf']['log_facility']->getCode());
+        $this->assertSame('077', $parsed['conf']['umask']->getCode());
+        $this->assertSame([], $parsed['conf']['safe_ips']);
+        $this->assertSame([], $parsed['conf']['portal']['fixed_blocks']);
+    }
+
+    public function testLiteralReadModeRoundTripsExpressionsAndSurroundingContent(): void
+    {
+        $path = sys_get_temp_dir() . '/phpconfigfile_literal_' . uniqid() . '.php';
+        copy(__DIR__ . '/../fixtures/LiteralHordeFormat.php', $path);
+
+        $file = new PhpConfigFile(
+            configFilePath: $path,
+            header: '/* CONFIG START */',
+            footer: '/* CONFIG END */',
+            formatter: new \Horde\PhpConfigFile\Formatter\ClassicHordeFormatter()
+        );
+        $file->readConfigFile();
+        $parsed = $file->parseContent(
+            area: 'contentBetweenHeaderAndFooter',
+            mode: ReadMode::LiteralCode
+        );
+        $file->writeConfigFile(['conf' => $parsed['conf']]);
+
+        $content = file_get_contents($path);
+        $this->assertStringContainsString('$Id: example-id $', $content);
+        $this->assertStringContainsString(
+            "\$conf['server']['name'] = \$_SERVER['SERVER_NAME'] ?? \$_SERVER['HTTP_HOST'] ?? 'localhost';",
+            $content
+        );
+        $this->assertStringContainsString("\$conf['debug_level'] = E_ALL & ~E_NOTICE;", $content);
+        $this->assertStringContainsString("\$conf['log_facility'] = LOG_USER;", $content);
+        $this->assertStringContainsString("\$conf['umask'] = 077;", $content);
+        $this->assertStringContainsString("\$conf['post_footer'] = 'override';", $content);
+
+        unlink($path);
     }
 
     public function testWriteEmptyFileWithHeaderAndFooter(): void

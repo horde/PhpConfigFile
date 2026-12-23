@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Horde\PhpConfigFile\Test\Unit\Formatter;
 
 use Horde\PhpConfigFile\Formatter\ModernArrayFormatter;
+use Horde\PhpConfigFile\LiteralCode;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -50,5 +51,20 @@ class ModernArrayFormatterTest extends TestCase
         $formatter = new ModernArrayFormatter();
         $result = $formatter->format(['simple' => 'test']);
         $this->assertEquals("\$simple = 'test';\n", $result);
+    }
+
+    public function testFormatLiteralCodeInsideNestedArray(): void
+    {
+        $formatter = new ModernArrayFormatter();
+        $result = $formatter->format([
+            'config' => [
+                'server' => new LiteralCode("\$_SERVER['SERVER_NAME']"),
+            ],
+        ]);
+
+        $this->assertStringContainsString(
+            "'server' => \$_SERVER['SERVER_NAME']",
+            $result
+        );
     }
 }

@@ -112,29 +112,255 @@ class PhpConfigFile
      * @return array<mixed> The parsed content as an array
      * @throws InvalidArgumentException If the area is invalid
      */
-    public function parseContent(string $area = 'content'): array
+    public function parseContent(string $area = 'content', ReadMode $mode = ReadMode::EffectiveValue): array
     {
-        // TODO: Ensure to prevent any output from eval
-        if (in_array($area, ['contentBetweenHeaderAndFooter', 'contentBeforeHeader', 'contentAfterFooter', 'content'])) {
-            // Don't pollute the namespace
-            $this->untrustedContent = $this->{$area};
-            unset($area);
+        if (!in_array($area, ['contentBetweenHeaderAndFooter', 'contentBeforeHeader', 'contentAfterFooter', 'content'])) {
+            throw new InvalidArgumentException("Invalid area to parse from: $area");
+        }
 
-            // Set up safe defaults for CLI context to prevent undefined key warnings
-            if (PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg') {
-                // Preserve existing $_SERVER values but provide safe defaults for missing keys
-                $_SERVER['SERVER_NAME'] ??= 'localhost';
-                $_SERVER['HTTP_HOST'] ??= 'localhost';
-                $_SERVER['REQUEST_URI'] ??= '/';
-                $_SERVER['REMOTE_ADDR'] ??= '127.0.0.1';
+        $content = $this->{$area};
+        $parsed = $this->evaluateContent($content);
+        if ($mode === ReadMode::LiteralCode) {
+            $parsed = $this->applyLiteralCode($parsed, $content);
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * Evaluate config content using the historical effective-value behavior.
+     *
+     * @return array<mixed>
+     */
+    private function evaluateContent(string $content): array
+    {
+        $this->untrustedContent = $content;
+        unset($content);
+
+        if (PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg') {
+            $_SERVER['SERVER_NAME'] ??= 'localhost';
+            $_SERVER['HTTP_HOST'] ??= 'localhost';
+            $_SERVER['REQUEST_URI'] ??= '/';
+            $_SERVER['REMOTE_ADDR'] ??= '127.0.0.1';
+        }
+
+        eval($this->untrustedContent);
+        $res = get_defined_vars();
+        $this->untrustedContent = '';
+
+        return $res;
+    }
+
+    /**
+     * Replace expression-backed assignments with their source representation.
+     *
+     * @param array<mixed> $parsed
+     * @return array<mixed>
+     */
+    private function applyLiteralCode(array $parsed, string $content): array
+    {
+        $target =& $parsed;
+        if (isset($parsed['conf']) && is_array($parsed['conf'])) {
+            $target =& $parsed['conf'];
+        }
+
+        foreach ($this->literalAssignments($content) as $assignment) {
+            if (!$assignment['literal'] || !$this->hasPath($target, $assignment['path'])) {
+                continue;
             }
 
-            eval($this->untrustedContent);
-            $res = get_defined_vars();
-            $this->untrustedContent = '';
-            return $res;
+            $this->setPath(
+                $target,
+                $assignment['path'],
+                new LiteralCode($assignment['code'])
+            );
         }
-        throw new InvalidArgumentException("Invalid area to parse from: $area");
+
+        return $parsed;
+    }
+
+    /**
+     * @return list<array{path: list<string|int>, code: string, literal: bool}>
+     */
+    private function literalAssignments(string $content): array
+    {
+        $tokens = token_get_all('<?php ' . $content);
+        $assignments = [];
+        $count = count($tokens);
+
+        for ($i = 0; $i < $count; $i++) {
+            if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_VARIABLE || $tokens[$i][1] !== '$conf') {
+                continue;
+            }
+
+            $path = [];
+            $cursor = $i + 1;
+            while ($cursor < $count) {
+                $cursor = $this->skipWhitespace($tokens, $cursor);
+                if (($tokens[$cursor] ?? null) !== '[') {
+                    break;
+                }
+
+                [$key, $cursor] = $this->readArrayKey($tokens, $cursor + 1);
+                if ($key === null) {
+                    $path = [];
+                    break;
+                }
+                $path[] = $key;
+            }
+
+            if ($path === []) {
+                continue;
+            }
+
+            $cursor = $this->skipWhitespace($tokens, $cursor);
+            if (($tokens[$cursor] ?? null) !== '=') {
+                continue;
+            }
+
+            [$expression, $cursor] = $this->readExpression($tokens, $cursor + 1);
+            if ($expression === '') {
+                continue;
+            }
+
+            $assignments[] = [
+                'path' => $path,
+                'code' => $expression,
+                'literal' => $this->isLiteralExpression($expression),
+            ];
+            $i = $cursor;
+        }
+
+        return $assignments;
+    }
+
+    /**
+     * @param array<int, array{0:int,1:string,2:int}|string> $tokens
+     */
+    private function skipWhitespace(array $tokens, int $index): int
+    {
+        while (isset($tokens[$index])
+            && is_array($tokens[$index])
+            && in_array($tokens[$index][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+            $index++;
+        }
+
+        return $index;
+    }
+
+    /**
+     * @param array<int, array{0:int,1:string,2:int}|string> $tokens
+     * @return array{0:string|int|null,1:int}
+     */
+    private function readArrayKey(array $tokens, int $index): array
+    {
+        $index = $this->skipWhitespace($tokens, $index);
+        $key = '';
+        while (isset($tokens[$index]) && $tokens[$index] !== ']') {
+            $key .= is_array($tokens[$index]) ? $tokens[$index][1] : $tokens[$index];
+            $index++;
+        }
+
+        if (($tokens[$index] ?? null) !== ']') {
+            return [null, $index];
+        }
+
+        $key = trim($key);
+        if ($key === '') {
+            return [null, $index + 1];
+        }
+        if (($key[0] === "'" && substr($key, -1) === "'")
+            || ($key[0] === '"' && substr($key, -1) === '"')) {
+            return [stripcslashes(substr($key, 1, -1)), $index + 1];
+        }
+        if (preg_match('/^-?\d+$/', $key)) {
+            return [(int) $key, $index + 1];
+        }
+
+        return [null, $index + 1];
+    }
+
+    /**
+     * @param array<int, array{0:int,1:string,2:int}|string> $tokens
+     * @return array{0:string,1:int}
+     */
+    private function readExpression(array $tokens, int $index): array
+    {
+        $expression = '';
+        $depth = 0;
+        $count = count($tokens);
+
+        for (; $index < $count; $index++) {
+            $token = $tokens[$index];
+            $text = is_array($token) ? $token[1] : $token;
+
+            if ($text === ';' && $depth === 0) {
+                break;
+            }
+            if (in_array($text, ['(', '[', '{'], true)) {
+                $depth++;
+            } elseif (in_array($text, [')', ']', '}'], true)) {
+                $depth--;
+            }
+            $expression .= $text;
+        }
+
+        return [trim($expression), $index];
+    }
+
+    private function isLiteralExpression(string $expression): bool
+    {
+        if ($expression === '[]' || preg_match('/^array\s*\(\s*\)$/i', $expression)) {
+            return false;
+        }
+        if (preg_match('/^(true|false|null)$/i', $expression)) {
+            return false;
+        }
+        if (preg_match('/^[+-]?(?:\d+|\d*\.\d+)$/', $expression)
+            && !preg_match('/^0\d+$/', ltrim($expression, '+-'))) {
+            return false;
+        }
+        if (preg_match('/^(["\']).*\1$/s', $expression)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<mixed> $value
+     * @param list<string|int> $path
+     */
+    private function hasPath(array $value, array $path): bool
+    {
+        foreach ($path as $key) {
+            if (!is_array($value) || !array_key_exists($key, $value)) {
+                return false;
+            }
+            $value = $value[$key];
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<mixed> $value
+     * @param list<string|int> $path
+     */
+    private function setPath(array &$value, array $path, mixed $newValue): void
+    {
+        $key = array_shift($path);
+        if ($key === null) {
+            return;
+        }
+        if ($path === []) {
+            $value[$key] = $newValue;
+            return;
+        }
+        if (!isset($value[$key]) || !is_array($value[$key])) {
+            return;
+        }
+        $this->setPath($value[$key], $path, $newValue);
     }
 
     /**
