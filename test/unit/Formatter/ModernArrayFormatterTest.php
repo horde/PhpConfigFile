@@ -6,6 +6,7 @@ namespace Horde\PhpConfigFile\Test\Unit\Formatter;
 
 use Horde\PhpConfigFile\Formatter\ModernArrayFormatter;
 use Horde\PhpConfigFile\LiteralCode;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -66,5 +67,35 @@ class ModernArrayFormatterTest extends TestCase
             "'server' => \$_SERVER['SERVER_NAME']",
             $result
         );
+    }
+
+    public function testFormatTypedRootScalars(): void
+    {
+        $formatter = new ModernArrayFormatter();
+        $result = $formatter->format(['n' => 5, 'b' => true, 'x' => null, 's' => "it's"]);
+
+        $this->assertSame("\$n = 5;\n\$b = true;\n\$x = NULL;\n\$s = 'it\\'s';\n", $result);
+    }
+
+    public function testRejectsLiteralCodeReferencingItsOwnRootInsideArray(): void
+    {
+        $formatter = new ModernArrayFormatter();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('reads from $conf');
+        $formatter->format([
+            'conf' => [
+                'z' => '/var',
+                'nested' => ['b' => new LiteralCode("\$conf['z'] . '/x'")],
+            ],
+        ]);
+    }
+
+    public function testAllowsRootLevelLiteralCodeReferencingItself(): void
+    {
+        $formatter = new ModernArrayFormatter();
+        $result = $formatter->format(['conf' => new LiteralCode("\$conf ?? []")]);
+
+        $this->assertSame("\$conf = \$conf ?? [];\n", $result);
     }
 }

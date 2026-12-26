@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit;
 
+use Horde\PhpConfigFile\Formatter\ClassicHordeFormatter;
 use Horde\PhpConfigFile\PhpConfigFile;
 use Horde\PhpConfigFile\LiteralCode;
 use Horde\PhpConfigFile\ReadMode;
@@ -16,6 +17,19 @@ use RuntimeException;
 #[CoversClass(PhpConfigFile::class)]
 class PhpConfigFileTest extends TestCase
 {
+    /** @var array<string, mixed> */
+    private array $serverBackup = [];
+
+    protected function setUp(): void
+    {
+        $this->serverBackup = $_SERVER;
+    }
+
+    protected function tearDown(): void
+    {
+        $_SERVER = $this->serverBackup;
+    }
+
     public function testReadEmptyConfigFile(): void
     {
         $file = new PhpConfigFile(
@@ -126,10 +140,10 @@ class PhpConfigFileTest extends TestCase
     public function testLiteralReadModeSupportsCustomVariableName(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$config['name'] = $_SERVER['SERVER_NAME'] ?? 'localhost';
-$config['umask'] = 077;
-PHP);
+            <?php
+            $config['name'] = $_SERVER['SERVER_NAME'] ?? 'localhost';
+            $config['umask'] = 077;
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -152,9 +166,9 @@ PHP);
     public function testLiteralReadModeSupportsCustomVariableNameInModernArray(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$config = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
-PHP);
+            <?php
+            $config = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -189,7 +203,7 @@ PHP);
             configFilePath: $path,
             header: '/* CONFIG START */',
             footer: '/* CONFIG END */',
-            formatter: new \Horde\PhpConfigFile\Formatter\ClassicHordeFormatter()
+            formatter: new ClassicHordeFormatter()
         );
         $file->readConfigFile();
         $parsed = $file->parseContent(
@@ -215,12 +229,12 @@ PHP);
     public function testLiteralReadModeUsesEffectiveValueForOverlappingAssignments(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['a'] = LOG_USER;
-$conf['a'] = 'x';
-$conf['array'] = ['x' => 1, 'y' => 2];
-$conf['array']['x'] = 5;
-PHP);
+            <?php
+            $conf['a'] = LOG_USER;
+            $conf['a'] = 'x';
+            $conf['array'] = ['x' => 1, 'y' => 2];
+            $conf['array']['x'] = 5;
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -236,9 +250,9 @@ PHP);
     public function testLiteralReadModeDoesNotWrapArrayValues(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['array'] = ['first'];
-PHP);
+            <?php
+            $conf['array'] = ['first'];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -253,12 +267,12 @@ PHP);
     public function testLiteralReadModeIgnoresCommentsBeforeAssignmentTerminator(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['value'] = LOG_USER // Keep the expression
-;
-PHP);
+            <?php
+            $conf['value'] = LOG_USER // Keep the expression
+            ;
+            PHP);
 
-        $file = new PhpConfigFile($path, formatter: new \Horde\PhpConfigFile\Formatter\ClassicHordeFormatter());
+        $file = new PhpConfigFile($path, formatter: new ClassicHordeFormatter());
         $file->readConfigFile();
         $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
         $file->writeConfigFile(['conf' => $parsed['conf']]);
@@ -273,19 +287,138 @@ PHP);
         unlink($path);
     }
 
-    public function testLiteralReadModeDoesNotPreserveCompoundStrings(): void
+    public function testLiteralReadModePreservesConcatenatedAndInterpolatedStrings(): void
     {
         $_SERVER['SERVER_NAME'] = 'literal-test-host';
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['value'] = 'http://' . $_SERVER['SERVER_NAME'];
-PHP);
+            <?php
+            $conf['concat'] = 'http://' . $_SERVER['SERVER_NAME'];
+            $conf['interpolated'] = "http://{$_SERVER['SERVER_NAME']}/";
+            $conf['plain'] = 'http://localhost';
+            $conf['double'] = "plain \t text";
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
         $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
 
-        $this->assertSame('http://literal-test-host', $parsed['conf']['value']);
+        $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['concat']);
+        $this->assertSame("'http://' . \$_SERVER['SERVER_NAME']", $parsed['conf']['concat']->getCode());
+        $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['interpolated']);
+        $this->assertSame("\"http://{\$_SERVER['SERVER_NAME']}/\"", $parsed['conf']['interpolated']->getCode());
+        $this->assertSame('http://localhost', $parsed['conf']['plain']);
+        $this->assertSame("plain \t text", $parsed['conf']['double']);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeFreezesCompoundAssignments(): void
+    {
+        $_SERVER['SERVER_NAME'] = 'literal-test-host';
+        $path = $this->writeLiteralFixture(<<<'PHP'
+            <?php
+            $conf['a'] = $_SERVER['SERVER_NAME'];
+            $conf['a'] .= '/suffix';
+            $conf['b'] = LOG_USER;
+            $conf['b'] += 1;
+            $conf['c'] = LOG_USER;
+            $conf['c']++;
+            $conf['d'] = [LOG_USER];
+            $conf['d'][] = E_ALL;
+            $conf['e'] = E_ALL;
+            unset($conf['e']);
+            $conf['f'] = E_ALL;
+            PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertSame('literal-test-host/suffix', $parsed['conf']['a']);
+        $this->assertSame(LOG_USER + 1, $parsed['conf']['b']);
+        $this->assertSame(LOG_USER + 1, $parsed['conf']['c']);
+        $this->assertSame([LOG_USER, E_ALL], $parsed['conf']['d']);
+        $this->assertArrayNotHasKey('e', $parsed['conf']);
+        $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['f']);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeExpandsArraysBelowRoot(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+            <?php
+            $conf['x'] = ['a' => E_ALL, 'b' => $_SERVER['SERVER_NAME'], 'c' => 'plain'];
+            $conf['y'] = array('a' => E_ALL);
+            $conf['z'] = [];
+            $conf['z']['a'] = LOG_USER;
+            $conf['list'] = [LOG_USER, 5 => E_ALL, LOG_MAIL];
+            PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertSame('E_ALL', (string) $parsed['conf']['x']['a']);
+        $this->assertSame("\$_SERVER['SERVER_NAME']", (string) $parsed['conf']['x']['b']);
+        $this->assertSame('plain', $parsed['conf']['x']['c']);
+        $this->assertSame('E_ALL', (string) $parsed['conf']['y']['a']);
+        $this->assertSame('LOG_USER', (string) $parsed['conf']['z']['a']);
+        $this->assertSame('LOG_USER', (string) $parsed['conf']['list'][0]);
+        $this->assertSame('E_ALL', (string) $parsed['conf']['list'][5]);
+        $this->assertSame('LOG_MAIL', (string) $parsed['conf']['list'][6]);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeOnlyKeepsTopLevelLastWrites(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+            <?php
+            $conf['a'] = 5;
+            if (PHP_SAPI === 'never') {
+                $conf['a'] = E_ALL;
+            }
+            if (PHP_SAPI === 'cli') {
+                $conf['b'] = 5;
+            } else {
+                $conf['b'] = E_ALL;
+            }
+            $conf['c'] = E_ALL;
+            $conf['c'] = LOG_USER;
+            $conf['d'] = $conf['e'] = E_ALL;
+            PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertSame(5, $parsed['conf']['a']);
+        $this->assertSame(5, $parsed['conf']['b']);
+        $this->assertSame('LOG_USER', (string) $parsed['conf']['c']);
+        $this->assertSame(E_ALL, $parsed['conf']['d'], 'outer target of a chained assignment is frozen');
+        $this->assertSame('E_ALL', (string) $parsed['conf']['e']);
+
+        unlink($path);
+    }
+
+    public function testLiteralReadModeFreezesEverythingBelowADynamicKey(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+            <?php
+            $key = 'x';
+            $conf['a']['b'] = E_ALL;
+            $conf['a'][$key] = 1;
+            $conf['c'] = LOG_USER;
+            PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertSame(E_ALL, $parsed['conf']['a']['b']);
+        $this->assertSame(1, $parsed['conf']['a']['x']);
+        $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['c']);
 
         unlink($path);
     }
@@ -294,9 +427,9 @@ PHP);
     {
         $_SERVER['SERVER_NAME'] = 'literal-test-host';
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
-PHP);
+            <?php
+            $conf = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();

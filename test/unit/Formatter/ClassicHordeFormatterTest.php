@@ -162,6 +162,63 @@ class ClassicHordeFormatterTest extends TestCase
         $this->assertSame("\$conf['section']['subsection'] = [];\n", $result);
     }
 
+    public function testEmptyRootArrayProducesNoOutput(): void
+    {
+        $formatter = new ClassicHordeFormatter();
+        $this->assertSame('', $formatter->format(['conf' => []]));
+        $this->assertSame("\$other['a'] = 1;\n", $formatter->format(['conf' => [], 'other' => ['a' => 1]]));
+    }
+
+    public function testOrdersDependenciesForCustomRootVariable(): void
+    {
+        $formatter = new ClassicHordeFormatter();
+        $result = $formatter->format([
+            'config' => [
+                'b' => new LiteralCode("\$config['z'] . '/x'"),
+                'z' => '/var',
+            ],
+        ]);
+
+        $this->assertSame(
+            "\$config['z'] = '/var';\n\$config['b'] = \$config['z'] . '/x';\n",
+            $result
+        );
+    }
+
+    public function testOrdersDependenciesAcrossLevels(): void
+    {
+        $formatter = new ClassicHordeFormatter();
+        $result = $formatter->format([
+            'conf' => [
+                'a' => ['b' => new LiteralCode("\$conf['z']['y'] . '/x'")],
+                'c' => new LiteralCode("\$conf['a']"),
+                'z' => ['y' => '/var', 'w' => 1],
+            ],
+        ]);
+
+        $this->assertSame(
+            "\$conf['z']['y'] = '/var';\n"
+            . "\$conf['a']['b'] = \$conf['z']['y'] . '/x';\n"
+            . "\$conf['c'] = \$conf['a'];\n"
+            . "\$conf['z']['w'] = 1;\n",
+            $result
+        );
+    }
+
+    public function testDependencyCycleStillEmitsEveryLeaf(): void
+    {
+        $formatter = new ClassicHordeFormatter();
+        $result = $formatter->format([
+            'conf' => [
+                'a' => new LiteralCode("\$conf['b'] ?? 1"),
+                'b' => new LiteralCode("\$conf['a'] ?? 2"),
+            ],
+        ]);
+
+        $this->assertStringContainsString("\$conf['a'] = ", $result);
+        $this->assertStringContainsString("\$conf['b'] = ", $result);
+    }
+
     public function testThrowsExceptionForNonScalarLeafValue(): void
     {
         $this->expectException(InvalidArgumentException::class);

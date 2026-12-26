@@ -3,6 +3,7 @@ on:
   pull_request:
     branches:
       - FRAMEWORK_6_0
+      - FRAMEWORK_6_1
   workflow_dispatch:
 
 jobs:
