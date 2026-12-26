@@ -13,12 +13,12 @@ namespace Horde\PhpConfigFile\Formatter;
 
 use Horde\PhpConfigFile\ConfigFormatterInterface;
 use Horde\PhpConfigFile\LiteralCode;
+use InvalidArgumentException;
 
+use function implode;
 use function is_array;
-use function is_bool;
-use function is_float;
-use function is_int;
-use function is_string;
+use function preg_match;
+use function preg_quote;
 use function var_export;
 
 /**
@@ -29,6 +29,12 @@ use function var_export;
  *
  * This is the default formatter, maintaining backward compatibility
  * with the original PhpConfigFile behavior.
+ *
+ * LiteralCode values are written as-is, at the root and inside arrays. A
+ * LiteralCode inside an array must not read from the root variable it is
+ * part of ($conf = ['b' => $conf['z']]): the array literal is evaluated
+ * before it is assigned, so the reference would see the previous value of
+ * the variable. Such a value is rejected; use ClassicHordeFormatter for it.
  */
 class ModernArrayFormatter implements ConfigFormatterInterface
 {
@@ -36,6 +42,9 @@ class ModernArrayFormatter implements ConfigFormatterInterface
     {
         $output = '';
         foreach ($config as $key => $value) {
+            if (is_array($value)) {
+                $this->assertNoSelfReference((string) $key, $value);
+            }
             $output .= '$' . $key . ' = ' . $this->formatValue($value) . ";\n";
         }
         return $output;
@@ -46,26 +55,20 @@ class ModernArrayFormatter implements ConfigFormatterInterface
         if ($value instanceof LiteralCode) {
             return $value->getCode();
         }
-        if (is_array($value)) {
-            if (!$this->containsLiteralCode($value)) {
-                return var_export($value, true);
-            }
+        if (is_array($value) && $this->containsLiteralCode($value)) {
             $formatted = [];
             foreach ($value as $key => $item) {
                 $formatted[] = var_export($key, true) . ' => ' . $this->formatValue($item);
             }
             return '[' . implode(', ', $formatted) . ']';
         }
-        if (is_bool($value) || is_int($value) || is_float($value) || $value === null) {
-            return var_export($value, true);
-        }
-        if (is_string($value)) {
-            return var_export($value, true);
-        }
 
         return var_export($value, true);
     }
 
+    /**
+     * @param array<mixed> $value
+     */
     private function containsLiteralCode(array $value): bool
     {
         foreach ($value as $item) {
@@ -76,5 +79,27 @@ class ModernArrayFormatter implements ConfigFormatterInterface
         }
 
         return false;
+    }
+
+    /**
+     * @param array<mixed> $value
+     * @throws InvalidArgumentException If a nested LiteralCode reads from `$rootKey`
+     */
+    private function assertNoSelfReference(string $rootKey, array $value): void
+    {
+        foreach ($value as $item) {
+            if (is_array($item)) {
+                $this->assertNoSelfReference($rootKey, $item);
+                continue;
+            }
+            if ($item instanceof LiteralCode
+                && preg_match('/\$' . preg_quote($rootKey, '/') . '\s*\[/', $item->getCode())
+            ) {
+                throw new InvalidArgumentException(
+                    "ModernArrayFormatter cannot write a LiteralCode inside \${$rootKey} that reads from \${$rootKey}: "
+                    . $item->getCode() . '. Use ClassicHordeFormatter for self-referencing values.'
+                );
+            }
+        }
     }
 }
