@@ -108,24 +108,11 @@ same root variable (`$conf['b'] = $conf['z'] . '/x'`) after that key.
 `ModernArrayFormatter` rejects such a value inside an array, because
 `$conf = ['b' => $conf['z']]` would read the previous value of `$conf`.
 
-## Changes since 0.0.1
+## Upgrading
 
-Default-mode behaviour that changed with the `ReadMode` work:
-
-- `ClassicHordeFormatter` writes empty arrays below the root
-  (`$conf['portal']['fixed_blocks'] = [];`); before, they were dropped from
-  the file. An empty root array still produces no output.
-- `ClassicHordeFormatter` writes floats with their type (`1.0`, not `1`) and
-  no longer backslash-escapes double quotes inside single-quoted strings
-  (`'say "hi"'`; before, every cycle added a backslash).
-- `ModernArrayFormatter` writes root scalars with their type
-  (`$n = 5; $b = true; $x = NULL;`); before, everything became a string
-  (`'5'`, `'1'`, `''`), and a string containing an apostrophe produced
-  invalid PHP.
-- `writeConfigFile()` no longer adds a blank line before the header and after
-  the footer on every cycle.
-- `LiteralCode` is a final class with a readonly `code` property instead of a
-  readonly class (PHP 8.1 compatibility).
+Default-mode output of both formatters and of `writeConfigFile()` changed
+between 0.0.1 and 0.1.0. See [doc/UPGRADING.md](doc/UPGRADING.md) for each
+change and what callers have to do about it.
 
 ## Schema Definition
 
