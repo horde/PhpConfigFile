@@ -8,12 +8,12 @@ declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit\Parser;
 
-use Horde\PhpConfigFile\Parser\DiagnosticSeverity;
 use Horde\PhpConfigFile\Parser\DiagnosticCode;
+use Horde\PhpConfigFile\Parser\DiagnosticSeverity;
 use Horde\PhpConfigFile\Parser\PhpParser;
 use Horde\PhpConfigFile\Parser\SourceSpan;
-use Horde\PhpConfigFile\Parser\TokenBuffer;
 use Horde\PhpConfigFile\Parser\TextEdit;
+use Horde\PhpConfigFile\Parser\TokenBuffer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

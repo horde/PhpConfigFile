@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -9,6 +10,7 @@ declare(strict_types=1);
 namespace Horde\PhpConfigFile\Parser;
 
 use InvalidArgumentException;
+
 /**
  * Source Editor limited to our config file editing needs.
  */
@@ -21,7 +23,7 @@ final class SourceEditor
     {
         usort(
             $edits,
-            static fn (TextEdit $left, TextEdit $right): int => $right->span->start <=> $left->span->start
+            static fn(TextEdit $left, TextEdit $right): int => $right->span->start <=> $left->span->start
         );
 
         $end = $source->length();

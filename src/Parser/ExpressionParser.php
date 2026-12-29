@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -16,7 +17,7 @@ final class ExpressionParser
     {
         $tokens = array_values(array_filter(
             $tokens,
-            static fn (Token $token): bool => !$token->isTrivia() && $token->text !== ';',
+            static fn(Token $token): bool => !$token->isTrivia() && $token->text !== ';',
         ));
         if ($tokens === []) {
             return null;
@@ -119,7 +120,6 @@ final class ExpressionParser
 
     /**
      * @param list<Token> $tokens
-     * @return array{0:list<Token>,1:bool}
      */
     private function isWrapped(array $tokens): bool
     {

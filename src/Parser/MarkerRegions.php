@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -7,9 +8,10 @@
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Parser;
+
 /**
  * MarkerRegions locate and manage specific regions in the source text.
- * 
+ *
  * A canonical config file may have a start and end marker for the machine editable region.
  * Text above the header and below the footer must not be edited and for the purpose of UI may need to be ignored or evaluated.
  */

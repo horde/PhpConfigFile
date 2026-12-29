@@ -8,17 +8,17 @@ declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Integration;
 
-use Horde\PhpConfigFile\PhpConfigFile;
-use Horde\PhpConfigFile\LiteralCode;
 use Horde\PhpConfigFile\Formatter\ClassicHordeFormatter;
 use Horde\PhpConfigFile\Formatter\ModernArrayFormatter;
-use PHPUnit\Framework\TestCase;
+use Horde\PhpConfigFile\LiteralCode;
+use Horde\PhpConfigFile\PhpConfigFile;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
 
 use function file_get_contents;
-use function unlink;
 use function sys_get_temp_dir;
 use function tempnam;
+use function unlink;
 
 #[CoversClass(PhpConfigFile::class)]
 #[CoversClass(ClassicHordeFormatter::class)]

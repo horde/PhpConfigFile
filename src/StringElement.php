@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Horde\PhpConfigFile;
 
 use Stringable;
+
 /**
  * Model a string element in a configuration php file.
  */

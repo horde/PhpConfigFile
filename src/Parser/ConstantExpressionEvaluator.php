@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -14,7 +15,7 @@ final class ConstantExpressionEvaluator
     {
         $tokens = array_values(array_filter(
             TokenBuffer::tokenize($expression)->all(),
-            static fn (Token $token): bool => !$token->isTrivia(),
+            static fn(Token $token): bool => !$token->isTrivia(),
         ));
         if ($tokens === []) {
             return new EvaluationResult(false);

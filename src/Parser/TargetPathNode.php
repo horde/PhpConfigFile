@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 
 namespace Horde\PhpConfigFile\Parser;
+
 /**
  * CST node representing a target path in the parser.
  */

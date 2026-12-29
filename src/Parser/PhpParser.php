@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -116,7 +117,7 @@ final class PhpParser
     {
         $significant = array_values(array_filter(
             $tokens,
-            static fn (Token $token): bool => !$token->isTrivia(),
+            static fn(Token $token): bool => !$token->isTrivia(),
         ));
         $first = $significant[0] ?? $tokens[0];
         $last = $tokens[count($tokens) - 1];
@@ -141,7 +142,7 @@ final class PhpParser
     {
         $significant = array_values(array_filter(
             $tokens,
-            static fn (Token $token): bool => !$token->isTrivia() && $token->text !== ';',
+            static fn(Token $token): bool => !$token->isTrivia() && $token->text !== ';',
         ));
         $first = $significant[0] ?? null;
         if ($first === null || $first->id !== T_VARIABLE) {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile;
+
 /**
  * A leaf element which must hold a boolean value.
  */

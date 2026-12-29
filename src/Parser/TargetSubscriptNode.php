@@ -5,7 +5,9 @@ declare(strict_types=1);
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
  */
+
 namespace Horde\PhpConfigFile\Parser;
+
 /**
  * CST node representing a target subscript in the parser.
  */

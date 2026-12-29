@@ -57,8 +57,7 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
         array $config,
         string $variable = 'conf',
         ?InsertionPolicy $insertionPolicy = null,
-    ): string
-    {
+    ): string {
         return (new ClassicHordeSourceWriter($this))->write(
             $tree,
             $config,
@@ -145,7 +144,7 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
     private function orderedKeys(array $value): array
     {
         $keys = array_keys($value);
-        usort($keys, static fn (string|int $left, string|int $right): int => $left <=> $right);
+        usort($keys, static fn(string|int $left, string|int $right): int => $left <=> $right);
         $dependencies = [];
 
         foreach ($value as $key => $item) {
