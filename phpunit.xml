@@ -15,6 +15,13 @@
     <testsuites>
         <testsuite name="unit">
             <directory>test/unit</directory>
+            <exclude>test/unit/PhpConfigFileRegressionTest.php</exclude>
+        </testsuite>
+        <testsuite name="regression">
+            <file>test/unit/PhpConfigFileRegressionTest.php</file>
+        </testsuite>
+        <testsuite name="integration">
+            <directory>test/integration</directory>
         </testsuite>
     </testsuites>
 

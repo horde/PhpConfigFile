@@ -22,12 +22,7 @@ license:
   uri: http://www.horde.org/licenses/lgpl21
 dependencies:
   required:
-    php: ^8.1
-  dev:
-    composer:
-      phpunit/phpunit: ^11 || ^12
-      friendsofphp/php-cs-fixer: ^3
-      phpstan/phpstan: ^2
+    php: ^8.2
 nocommands:
   - bin/demo-client.php
 vendor: horde
@@ -36,20 +31,6 @@ quality:
   phpstan:
     level: 5
 ci-platform:
-  '8.1':
-    - php: '>=5.3'
-    - ext-ctype
-    - ext-dom
-    - ext-filter
-    - ext-hash
-    - ext-iconv
-    - ext-json
-    - ext-libxml
-    - ext-mbstring
-    - ext-phar
-    - ext-tokenizer
-    - ext-xml
-    - ext-xmlwriter
   '8.2':
     - php: '>=5.3'
     - ext-ctype
