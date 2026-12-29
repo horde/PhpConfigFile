@@ -66,9 +66,6 @@ final class PhpParser
 
         foreach ($tokens->all() as $index => $token) {
             if ($current === [] && $token->isTrivia()) {
-                if ($token->id === T_OPEN_TAG || $token->id === T_CLOSE_TAG) {
-                    continue;
-                }
                 $pendingTrivia[] = $token;
                 continue;
             }

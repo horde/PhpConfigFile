@@ -18,13 +18,13 @@ trait LeafElementTrait
 
     public function isLeaf(): true
     {
-        // Parent elements are not leaf elements, they can contain other elements.
+        // Parent elements are non-leaf elements. They can contain other elements.
         return true;
     }
 
     public function isRoot(): false
     {
-        // Parent elements are not root elements, they are collections of child elements.
+        // We define the root element as not a leaf, even when it doesn't have any children.
         return false;
     }
 

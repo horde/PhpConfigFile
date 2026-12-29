@@ -38,7 +38,8 @@ class ConfigurationSchema implements ParentElement
     }
     public function getAllowedTypes(): array
     {
-        // The root element does not have sub-elements, so it does not define allowed types.
+        // The root element collection doesn't check allowedTypes for now.
+        // We might allow implementing a sanity filter later.
         return [];
     }
     public function getName(): string
@@ -48,7 +49,7 @@ class ConfigurationSchema implements ParentElement
     /**
      * Will this serialize to a line in the config file?
      *
-     * @return bool true if this element will get written to the config file or represents a hierarchy level, false if it is a display-only element.
+     * @return bool true if this element will get written to the config file or represents a hierarchy level.
      */
     public function isSerializable(): bool
     {

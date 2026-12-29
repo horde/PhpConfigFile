@@ -43,7 +43,9 @@ final readonly class Token
             T_WHITESPACE,
             T_COMMENT,
             T_DOC_COMMENT,
+            T_INLINE_HTML,
             T_OPEN_TAG,
+            T_OPEN_TAG_WITH_ECHO,
             T_CLOSE_TAG,
         ], true);
     }

@@ -16,8 +16,8 @@ use Stringable;
 /**
  * Wrapper for literal PHP code expressions that should be output as-is
  *
- * Use this when you need to output PHP constants, class constants, or other
- * expressions that shouldn't be quoted or escaped.
+ * Use it to output PHP constants, class constants or other
+ * literal unquoted expressions.
  *
  * @example
  * $config = [
