@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Horde\PhpConfigFile\Test\Unit\Formatter;
 
 use Horde\PhpConfigFile\Formatter\ClassicHordeFormatter;
+use Horde\PhpConfigFile\Formatter\ClassicHordeSourceWriter;
 use Horde\PhpConfigFile\LiteralCode;
+use Horde\PhpConfigFile\Parser\InsertionPolicy;
+use Horde\PhpConfigFile\Parser\PhpParser;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -14,8 +17,56 @@ use stdClass;
 use function strpos;
 
 #[CoversClass(ClassicHordeFormatter::class)]
-class ClassicHordeFormatterTest extends TestCase
+#[CoversClass(ClassicHordeSourceWriter::class)]
+final class ClassicHordeFormatterTest extends TestCase
 {
+    public function testSourceWriterPreservesCommentsAndAddsMissingAssignments(): void
+    {
+        $source = "<?php\n// keep this comment\n\$conf['name'] = 'old';\n\$conf['unchanged'] = 1;\n";
+        $tree = (new PhpParser())->parse($source);
+        $result = (new ClassicHordeFormatter())->formatSource($tree, [
+            'conf' => [
+                'name' => 'new',
+                'unchanged' => 1,
+                'added' => 'value',
+            ],
+        ]);
+
+        $this->assertSame(
+            "<?php\n// keep this comment\n\$conf['name'] = 'new';\n\$conf['unchanged'] = 1;\n\$conf['added'] = 'value';\n",
+            $result,
+        );
+    }
+
+    public function testSourceWriterSupportsBeforeAndAfterInsertionPolicies(): void
+    {
+        $tree = (new PhpParser())->parse(
+            "<?php\n\$conf['first'] = 1;\n\$conf['last'] = 2;\n"
+        );
+        $formatter = new ClassicHordeFormatter();
+        $config = ['conf' => ['added' => 3]];
+
+        $before = $formatter->formatSource(
+            $tree,
+            $config,
+            insertionPolicy: InsertionPolicy::before($tree->statements[0]),
+        );
+        $after = $formatter->formatSource(
+            $tree,
+            $config,
+            insertionPolicy: InsertionPolicy::after($tree->statements[0]),
+        );
+
+        $this->assertStringContainsString(
+            "\$conf['added'] = 3;\n\$conf['first'] = 1;",
+            $before,
+        );
+        $this->assertStringContainsString(
+            "\$conf['first'] = 1;\n\$conf['added'] = 3;\n\$conf['last'] = 2;",
+            $after,
+        );
+    }
+
     public function testFormatSimpleString(): void
     {
         $formatter = new ClassicHordeFormatter();

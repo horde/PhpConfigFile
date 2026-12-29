@@ -1,18 +1,22 @@
 <?php
-
+/**
+ * @author Ralf Lang <ralf.lang@horde.org>
+ * @copyright 2026 The Horde Project
+ */
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit;
 
 use PHPUnit\Framework\TestCase;
-use Stringable;
 use Horde\PhpConfigFile\ConfigurationSchema;
 use Horde\PhpConfigFile\StringElement;
 use Horde\PhpConfigFile\IntegerElement;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 
-#[CoversNothing]
-class ConfigurationSchemaTest extends TestCase
+#[CoversClass(ConfigurationSchema::class)]
+#[CoversClass(StringElement::class)]
+#[CoversClass(IntegerElement::class)]
+final class ConfigurationSchemaTest extends TestCase
 {
     public function testConfigurationSchema(): void
     {
