@@ -42,19 +42,65 @@ final readonly class TokenBuffer
 
     public static function tokenize(string $source): self
     {
-        $prefix = str_starts_with(ltrim($source), '<?php') ? '' : '<?php ';
+        $leading = ltrim($source);
+        $prefix = str_starts_with($leading, '<?') ? '' : '<?php ';
+        [$normalized, $boundaries, $shortTags] = self::normalizeShortTags($prefix . $source, strlen($prefix));
         $tokens = [];
-        foreach (PhpToken::tokenize($prefix . $source) as $token) {
-            if ($prefix !== '' && $token->id === T_OPEN_TAG && $token->pos === 0) {
+        foreach (PhpToken::tokenize($normalized) as $token) {
+            $end = $token->pos + strlen($token->text);
+            if ($token->pos < strlen($prefix) && $end <= strlen($prefix)) {
                 continue;
             }
-            $start = $token->pos - strlen($prefix);
-            if ($start < 0) {
+            $start = $boundaries[$token->pos] ?? null;
+            $tokenEnd = $boundaries[$end] ?? strlen($source);
+            if ($start === null || $start < strlen($prefix)) {
                 continue;
             }
-            $tokens[] = Token::fromPhpToken($token, $start);
+            $start -= strlen($prefix);
+            $tokenEnd -= strlen($prefix);
+            $text = in_array($start, $shortTags, true)
+                ? substr($source, $start, $tokenEnd - $start)
+                : $token->text;
+            $tokens[] = new Token($token->id, $text, $token->line, $start);
         }
 
         return new self($tokens);
+    }
+
+    /**
+     * @return array{0:string,1:array<int,int|null>,2:list<int>}
+     */
+    private static function normalizeShortTags(string $source, int $prefixLength): array
+    {
+        $normalized = '';
+        $boundaries = [];
+        $shortTags = [];
+        $normalizedOffset = 0;
+        $sourceOffset = 0;
+        $length = strlen($source);
+
+        while ($sourceOffset < $length) {
+            $boundaries[$normalizedOffset] = $sourceOffset;
+            if ($sourceOffset >= $prefixLength
+                && substr($source, $sourceOffset, 2) === '<?'
+                && !str_starts_with(substr($source, $sourceOffset), '<?php')
+                && !str_starts_with(substr($source, $sourceOffset), '<?=')
+            ) {
+                $shortTags[] = $sourceOffset - $prefixLength;
+                $replacement = '<?php';
+                $normalized .= $replacement;
+                $normalizedOffset += strlen($replacement);
+                $sourceOffset += 2;
+                $boundaries[$normalizedOffset] = $sourceOffset;
+                continue;
+            }
+
+            $normalized .= $source[$sourceOffset];
+            $normalizedOffset++;
+            $sourceOffset++;
+        }
+        $boundaries[$normalizedOffset] = $sourceOffset;
+
+        return [$normalized, $boundaries, $shortTags];
     }
 }

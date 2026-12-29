@@ -12,9 +12,14 @@ namespace Horde\PhpConfigFile;
  */
 interface ConfigurationElement
 {
+    /**
+     * Determine if this element is the root element.
+     *
+     * @return bool true is the root element, false is everything else.
+     */
     public function isRoot(): bool;
     /**
-     * Null if this is the root element, otherwise the parent element.
+     * Null if this is the root element. All other elements return the parent element.
      */
     public function getParent(): ?ConfigurationElement;
 
@@ -26,14 +31,14 @@ interface ConfigurationElement
      */
     public function getName(): string;
     /**
-     * Leaf elements render to an atomic PHP value (boolean, integer, float, string, or null).
+     * Leaf elements render to an atomic PHP value (boolean, integer, float, string or null).
      */
     public function isLeaf(): bool;
 
     /**
      * Will this serialize to a line in the config file?
      *
-     * @return bool true if this element will get written to the config file or represents a hierarchy level, false if it is a display-only element.
+     * @return bool true if renders, false for display-only elements..
      */
     public function isSerializable(): bool;
     /**

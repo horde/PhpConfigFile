@@ -13,6 +13,8 @@ namespace Horde\PhpConfigFile\Formatter;
 
 use Horde\PhpConfigFile\ConfigFormatterInterface;
 use Horde\PhpConfigFile\LiteralCode;
+use Horde\PhpConfigFile\Parser\SyntaxTree;
+use Horde\PhpConfigFile\Parser\InsertionPolicy;
 use InvalidArgumentException;
 
 use function is_array;
@@ -33,16 +35,38 @@ use function var_export;
  *
  * Outputs configuration in classic Horde format:
  * $conf['key1']['key2'] = 'value';
+ * $conf['key1']['key3'] = 'value';
+ * $conf['key2']['key4']['key5'] = 'value';
  *
  * Features:
  * - Alphabetical key sorting for deterministic output
- * - Numeric keys unquoted: $var[0] not $var['0']
- * - LiteralCode support for constants and expressions
+ * - Numeric keys are unquoted: $var[0] not $var['0']
+ * - LiteralCode support for keeping constants and expressions as-is
  * - Empty arrays produce empty array assignments ( $var['foo']['bar'] = []; )
  * - Only scalar values and LiteralCode supported at leaf level
  */
 class ClassicHordeFormatter implements ConfigFormatterInterface
 {
+    /**
+     * Update an existing classic source while preserving untouched bytes.
+     *
+     * @param array<string, mixed> $config
+     */
+    public function formatSource(
+        SyntaxTree $tree,
+        array $config,
+        string $variable = 'conf',
+        ?InsertionPolicy $insertionPolicy = null,
+    ): string
+    {
+        return (new ClassicHordeSourceWriter($this))->write(
+            $tree,
+            $config,
+            $variable,
+            $insertionPolicy,
+        );
+    }
+
     public function format(array $config): string
     {
         // Sort root keys alphabetically
@@ -96,7 +120,7 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
      */
     private function formatLeafAssignment(array $keyPath, mixed $value): string
     {
-        // Build $var['key1'][2]['key3']...
+        // Build $var['key1'][2]['key3'] like structure
         $varPath = '$' . array_shift($keyPath);
         foreach ($keyPath as $key) {
             if (is_int($key)) {
