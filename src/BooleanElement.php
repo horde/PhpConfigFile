@@ -11,7 +11,7 @@ class BooleanElement implements LeafElement
     use LeafElementTrait;
     private bool $value;
 
-    public function __construct(private ?ParentElement $parent, string $name, bool $value = false)
+    public function __construct(?ParentElement $parent, string $name, bool $value = false)
     {
         $this->value = $value;
         $this->name = $name;
