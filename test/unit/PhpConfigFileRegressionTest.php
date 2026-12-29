@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -56,9 +57,9 @@ final class PhpConfigFileRegressionTest extends TestCase
     public function testDynamicStringExpressionsRemainLiteralCode(): void
     {
         $parsed = $this->readLiteral(<<<'PHP'
-<?php
-$conf['server']['name'] = 'www.' . $_SERVER['SERVER_NAME'];
-PHP);
+            <?php
+            $conf['server']['name'] = 'www.' . $_SERVER['SERVER_NAME'];
+            PHP);
 
         $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['server']['name']);
     }
@@ -67,12 +68,12 @@ PHP);
     public function testNestedArrayExpressionsRemainLiteralCode(): void
     {
         $parsed = $this->readLiteral(<<<'PHP'
-<?php
-$conf['cookie'] = [
-    'domain' => $_SERVER['SERVER_NAME'],
-    'path' => '/',
-];
-PHP);
+            <?php
+            $conf['cookie'] = [
+                'domain' => $_SERVER['SERVER_NAME'],
+                'path' => '/',
+            ];
+            PHP);
 
         $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['cookie']['domain']);
         $this->assertSame('/', $parsed['conf']['cookie']['path']);
@@ -82,13 +83,13 @@ PHP);
     public function testDynamicArrayTargetsDoNotPolluteRootPaths(): void
     {
         $parsed = $this->readLiteral(<<<'PHP'
-<?php
-$conf = array_merge(['umask' => 077], []);
-$conf['hooks'][] = ['umask' => PHP_INT_SIZE];
-$conf['hooks'][0]['umask'] = 8;
-PHP);
+            <?php
+            $conf = array_merge(['umask' => 077], []);
+            $conf['hooks'][] = ['umask' => PHP_INT_SIZE];
+            $conf['hooks'][0]['umask'] = 8;
+            PHP);
 
-        $this->assertSame(077, $parsed['conf']['umask']);
+        $this->assertSame(0o77, $parsed['conf']['umask']);
         $this->assertSame(8, $parsed['conf']['hooks'][0]['umask']);
     }
 
@@ -96,10 +97,10 @@ PHP);
     public function testSectionLocalVariablesUseEffectiveValues(): void
     {
         $parsed = $this->readLiteral(<<<'PHP'
-<?php
-$root = '/srv';
-$conf['tmpdir'] = $root . '/tmp';
-PHP);
+            <?php
+            $root = '/srv';
+            $conf['tmpdir'] = $root . '/tmp';
+            PHP);
 
         $this->assertSame('/srv/tmp', $parsed['conf']['tmpdir']);
     }
@@ -108,10 +109,10 @@ PHP);
     public function testCyclicLiteralDependenciesDoNotChangeEffectiveValues(): void
     {
         $path = $this->writeFixture(<<<'PHP'
-<?php
-$conf['a'] = $conf['b'] ?? 1;
-$conf['b'] = $conf['a'] ?? 2;
-PHP);
+            <?php
+            $conf['a'] = $conf['b'] ?? 1;
+            $conf['b'] = $conf['a'] ?? 2;
+            PHP);
 
         $file = new PhpConfigFile($path, formatter: new ClassicHordeFormatter());
         $file->readConfigFile();
@@ -130,24 +131,24 @@ PHP);
     public function testAssignmentsInUnexecutedBranchesAreIgnored(): void
     {
         $parsed = $this->readLiteral(<<<'PHP'
-<?php
-$conf = array_merge(['umask' => 077], []);
-if (PHP_SAPI === 'never') {
-    $conf['umask'] = PHP_INT_SIZE;
-}
-PHP);
+            <?php
+            $conf = array_merge(['umask' => 077], []);
+            if (PHP_SAPI === 'never') {
+                $conf['umask'] = PHP_INT_SIZE;
+            }
+            PHP);
 
-        $this->assertSame(077, $parsed['conf']['umask']);
+        $this->assertSame(0o77, $parsed['conf']['umask']);
     }
 
     // Covers horde/PhpConfigFile#9.
     public function testCompoundWritesUseTheEffectiveValue(): void
     {
         $parsed = $this->readLiteral(<<<'PHP'
-<?php
-$conf['tmpdir'] = PHP_OS;
-$conf['tmpdir'] .= '-x';
-PHP);
+            <?php
+            $conf['tmpdir'] = PHP_OS;
+            $conf['tmpdir'] .= '-x';
+            PHP);
 
         $this->assertSame(PHP_OS . '-x', $parsed['conf']['tmpdir']);
     }
@@ -158,25 +159,25 @@ PHP);
         $cases = [
             [
                 <<<'PHP'
-<?php
-$mask = max($conf['umask'] = 077, 2);
-PHP,
-                ['umask' => 077],
+                    <?php
+                    $mask = max($conf['umask'] = 077, 2);
+                    PHP,
+                ['umask' => 0o77],
             ],
             [
                 <<<'PHP'
-<?php
-for ($i = 0; $i < 3; $conf['max_exec_time'] = $i++) {
-}
-PHP,
+                    <?php
+                    for ($i = 0; $i < 3; $conf['max_exec_time'] = $i++) {
+                    }
+                    PHP,
                 ['max_exec_time' => 2],
             ],
             [
                 <<<'PHP'
-<?php
-$conf = ['umask' => 077] + ['testdisable' => true];
-PHP,
-                ['umask' => 077, 'testdisable' => true],
+                    <?php
+                    $conf = ['umask' => 077] + ['testdisable' => true];
+                    PHP,
+                ['umask' => 0o77, 'testdisable' => true],
             ],
         ];
 
@@ -201,10 +202,10 @@ PHP,
     {
         $_SERVER['SERVER_NAME'] = 'issue-seven-host';
         $parsed = $this->readLiteral(<<<'PHP'
-<?php
-$conf['server']['name'] = "www.${_SERVER['SERVER_NAME']}";
-$conf['umask'] = 22;
-PHP);
+            <?php
+            $conf['server']['name'] = "www.${_SERVER['SERVER_NAME']}";
+            $conf['umask'] = 22;
+            PHP);
 
         $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['server']['name']);
         $this->assertSame(22, $parsed['conf']['umask']);

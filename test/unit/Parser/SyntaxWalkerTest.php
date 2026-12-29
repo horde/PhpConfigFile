@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -24,7 +25,7 @@ final class SyntaxWalkerTest extends TestCase
         $tree = (new PhpParser())->parse("<?php\n\$conf['value'] = 1 + 2;");
         $assignments = (new SyntaxWalker())->find(
             $tree,
-            static fn ($node): bool => $node instanceof AssignmentNode
+            static fn($node): bool => $node instanceof AssignmentNode
         );
 
         $this->assertCount(1, $assignments);
@@ -40,7 +41,7 @@ final class SyntaxWalkerTest extends TestCase
         $this->assertSame('// before', trim($tree->leadingTrivia($statement)[0]->text));
         $trailing = array_values(array_filter(
             $tree->trailingTrivia($statement),
-            static fn ($token): bool => str_starts_with($token->text, '//'),
+            static fn($token): bool => str_starts_with($token->text, '//'),
         ));
         $this->assertSame('// after', trim($trailing[0]->text));
         $this->assertSame(
@@ -66,7 +67,7 @@ final class SyntaxWalkerTest extends TestCase
         $this->assertContains(AssignmentNode::class, $visited);
         $this->assertSame(2, count(array_filter(
             $visited,
-            static fn (string $class): bool => $class === TargetSubscriptNode::class,
+            static fn(string $class): bool => $class === TargetSubscriptNode::class,
         )));
         $this->assertContains(ArrayEntryNode::class, $visited);
         $this->assertContains(ExpressionNode::class, $visited);

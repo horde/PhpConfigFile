@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -49,7 +50,7 @@ final class PhpParserTest extends TestCase
             $tree->text($tree->statements[0]->assignment->expressionSpan)
         );
         $this->assertSame(['name'], array_map(
-            static fn ($subscript): string|int|null => $subscript->literalKey,
+            static fn($subscript): string|int|null => $subscript->literalKey,
             $tree->statements[0]->assignment->target->subscripts,
         ));
         $this->assertSame('access', $tree->statements[0]->assignment->expression->kind);
@@ -63,12 +64,12 @@ final class PhpParserTest extends TestCase
         $this->assertSame(
             ["<?php\n", '?>', "<?php\n", '?>'],
             array_values(array_filter(
-                array_map(static fn ($token): string => $token->text, $tokens),
-                static fn (string $text): bool => str_starts_with($text, '<?php') || $text === '?>',
+                array_map(static fn($token): string => $token->text, $tokens),
+                static fn(string $text): bool => str_starts_with($text, '<?php') || $text === '?>',
             )),
         );
         $this->assertSame($source, implode('', array_map(
-            static fn ($token): string => $token->text,
+            static fn($token): string => $token->text,
             $tokens,
         )));
     }
@@ -87,10 +88,10 @@ final class PhpParserTest extends TestCase
     public function testStatementsSplitAtTopLevelSemicolonsOnly(): void
     {
         $source = <<<'PHP'
-<?php
-$conf['one'] = ['value' => 'a;b'];
-$conf['two'] = fn (): string => 'value';
-PHP;
+            <?php
+            $conf['one'] = ['value' => 'a;b'];
+            $conf['two'] = fn (): string => 'value';
+            PHP;
         $tree = (new PhpParser())->parse($source);
 
         $this->assertCount(2, $tree->statements);
@@ -115,17 +116,17 @@ PHP;
     public function testAssignmentTargetPreservesLiteralDynamicAndAppendKeys(): void
     {
         $source = <<<'PHP'
-<?php
-$conf['server'][0]['name'] = 'host';
-$conf[$key] = 'dynamic';
-$conf['admins'][] = 'user';
-PHP;
+            <?php
+            $conf['server'][0]['name'] = 'host';
+            $conf[$key] = 'dynamic';
+            $conf['admins'][] = 'user';
+            PHP;
         $tree = (new PhpParser())->parse($source);
 
         $this->assertSame(
             ['server', 0, 'name'],
             array_map(
-                static fn ($subscript): string|int|null => $subscript->literalKey,
+                static fn($subscript): string|int|null => $subscript->literalKey,
                 $tree->statements[0]->assignment->target->subscripts,
             )
         );
@@ -136,14 +137,14 @@ PHP;
     public function testArrayLiteralPreservesKeyedAndListEntries(): void
     {
         $source = <<<'PHP'
-<?php
-$conf = [
-    'server' => ['name' => 'host'],
-    'admins',
-    $_SERVER['SERVER_NAME'],
-];
-$other = array('value' => 1);
-PHP;
+            <?php
+            $conf = [
+                'server' => ['name' => 'host'],
+                'admins',
+                $_SERVER['SERVER_NAME'],
+            ];
+            $other = array('value' => 1);
+            PHP;
         $tree = (new PhpParser())->parse($source);
 
         $short = $tree->statements[0]->assignment->arrayLiteral;
@@ -178,11 +179,11 @@ PHP;
     public function testExpressionParserBuildsUnaryTernaryAndPostfixViews(): void
     {
         $source = <<<'PHP'
-<?php
-$conf['unary'] = !$flag;
-$conf['choice'] = $flag ? 1 : 2;
-$conf['host'] = $_SERVER['SERVER_NAME'];
-PHP;
+            <?php
+            $conf['unary'] = !$flag;
+            $conf['choice'] = $flag ? 1 : 2;
+            $conf['host'] = $_SERVER['SERVER_NAME'];
+            PHP;
         $tree = (new PhpParser())->parse($source);
 
         $this->assertSame('unary', $tree->statements[0]->assignment->expression->kind);

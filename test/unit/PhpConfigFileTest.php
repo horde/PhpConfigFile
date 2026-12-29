@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -179,10 +180,10 @@ final class PhpConfigFileTest extends TestCase
     public function testLiteralReadModeSupportsCustomVariableName(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$config['name'] = $_SERVER['SERVER_NAME'] ?? 'localhost';
-$config['umask'] = 077;
-PHP);
+            <?php
+            $config['name'] = $_SERVER['SERVER_NAME'] ?? 'localhost';
+            $config['umask'] = 077;
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -205,9 +206,9 @@ PHP);
     public function testLiteralReadModeSupportsCustomVariableNameInModernArray(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$config = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
-PHP);
+            <?php
+            $config = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -226,12 +227,12 @@ PHP);
     public function testLiteralReadModeUsesParserForNestedArrayExpressions(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['cookie'] = [
-    'domain' => $_SERVER['SERVER_NAME'],
-    'path' => '/',
-];
-PHP);
+            <?php
+            $conf['cookie'] = [
+                'domain' => $_SERVER['SERVER_NAME'],
+                'path' => '/',
+            ];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -289,12 +290,12 @@ PHP);
     public function testLiteralReadModeUsesEffectiveValueForOverlappingAssignments(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['a'] = LOG_USER;
-$conf['a'] = 'x';
-$conf['array'] = ['x' => 1, 'y' => 2];
-$conf['array']['x'] = 5;
-PHP);
+            <?php
+            $conf['a'] = LOG_USER;
+            $conf['a'] = 'x';
+            $conf['array'] = ['x' => 1, 'y' => 2];
+            $conf['array']['x'] = 5;
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -310,9 +311,9 @@ PHP);
     public function testLiteralReadModeDoesNotWrapArrayValues(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['array'] = ['first'];
-PHP);
+            <?php
+            $conf['array'] = ['first'];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -327,10 +328,10 @@ PHP);
     public function testLiteralReadModeIgnoresCommentsBeforeAssignmentTerminator(): void
     {
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['value'] = LOG_USER // Keep the expression
-;
-PHP);
+            <?php
+            $conf['value'] = LOG_USER // Keep the expression
+            ;
+            PHP);
 
         $file = new PhpConfigFile($path, formatter: new \Horde\PhpConfigFile\Formatter\ClassicHordeFormatter());
         $file->readConfigFile();
@@ -354,9 +355,9 @@ PHP);
     {
         $_SERVER['SERVER_NAME'] = 'literal-test-host';
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf['value'] = 'http://' . $_SERVER['SERVER_NAME'];
-PHP);
+            <?php
+            $conf['value'] = 'http://' . $_SERVER['SERVER_NAME'];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();
@@ -375,9 +376,9 @@ PHP);
     {
         $_SERVER['SERVER_NAME'] = 'literal-test-host';
         $path = $this->writeLiteralFixture(<<<'PHP'
-<?php
-$conf = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
-PHP);
+            <?php
+            $conf = ['name' => $_SERVER['SERVER_NAME'] ?? 'localhost', 'umask' => 077];
+            PHP);
 
         $file = new PhpConfigFile($path);
         $file->readConfigFile();

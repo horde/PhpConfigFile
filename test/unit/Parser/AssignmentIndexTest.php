@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -18,11 +19,11 @@ final class AssignmentIndexTest extends TestCase
     public function testIndexesLiteralAndUnsupportedTargetsSeparately(): void
     {
         $tree = (new PhpParser())->parse(<<<'PHP'
-<?php
-$conf['literal']['key'] = 1;
-$conf[$dynamic] = 2;
-$conf['items'][] = 3;
-PHP);
+            <?php
+            $conf['literal']['key'] = 1;
+            $conf[$dynamic] = 2;
+            $conf['items'][] = 3;
+            PHP);
 
         $assignments = (new AssignmentIndex())->forVariable($tree, 'conf');
 
