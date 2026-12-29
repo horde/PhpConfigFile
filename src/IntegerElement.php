@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile;
+
 /**
  * A leaf element which must hold an integer value.
  */
@@ -38,4 +39,3 @@ class IntegerElement implements LeafElement
         return true; // Integer elements can always be serialized.
     }
 }
-    

@@ -42,8 +42,7 @@ final class ClassicHordeSourceWriter
         array $config,
         string $variable = 'conf',
         ?InsertionPolicy $insertionPolicy = null,
-    ): string
-    {
+    ): string {
         $values = $config[$variable] ?? $config;
         if (!is_array($values)) {
             return $tree->source->value();
@@ -130,12 +129,12 @@ final class ClassicHordeSourceWriter
     {
         $result = [];
         foreach ($missing as $item) {
-            $target =& $result;
+            $target = & $result;
             $path = $item['path'];
             $last = array_pop($path);
             foreach ($path as $key) {
                 $target[$key] ??= [];
-                $target =& $target[$key];
+                $target = & $target[$key];
             }
             $target[$last] = $item['value'];
             unset($target);

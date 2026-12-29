@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -22,7 +23,7 @@ final class ArrayLiteralParser
     {
         $tokens = array_values(array_filter(
             $tokens,
-            static fn (Token $token): bool => !$token->isTrivia() && $token->text !== ';',
+            static fn(Token $token): bool => !$token->isTrivia() && $token->text !== ';',
         ));
         $first = $tokens[0] ?? null;
         if ($first === null) {
@@ -66,7 +67,7 @@ final class ArrayLiteralParser
         foreach ($this->splitEntries($tokens) as $entryTokens) {
             $entryTokens = array_values(array_filter(
                 $entryTokens,
-                static fn (Token $token): bool => !$token->isTrivia(),
+                static fn(Token $token): bool => !$token->isTrivia(),
             ));
             if ($entryTokens === []) {
                 continue;

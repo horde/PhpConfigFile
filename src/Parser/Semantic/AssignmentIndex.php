@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @author Ralf Lang <ralf.lang@horde.org>
  * @copyright 2026 The Horde Project
@@ -159,7 +160,7 @@ final class AssignmentIndex
             $expression,
             $matches,
         );
-        return array_values(array_unique($matches[2] ?? []));
+        return array_values(array_unique($matches[2]));
     }
 
     /**
@@ -231,7 +232,7 @@ final class AssignmentIndex
         }
         $tokens = array_values(array_filter(
             TokenBuffer::tokenize($expression)->all(),
-            static fn ($token): bool => !$token->isTrivia(),
+            static fn($token): bool => !$token->isTrivia(),
         ));
         if (count($tokens) === 1 && $tokens[0]->id === T_CONSTANT_ENCAPSED_STRING) {
             return false;

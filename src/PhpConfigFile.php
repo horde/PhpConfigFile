@@ -31,7 +31,7 @@ use function in_array;
 
 /**
  * Read and write a horde style config file.
- * One or multiple deep arrays between header and footer comments. 
+ * One or multiple deep arrays between header and footer comments.
  * The original content before the header and after the footer will be preserved.
  * Values usually are anchored below a single top level variable name.
  */
@@ -117,8 +117,7 @@ class PhpConfigFile
         string $area = 'content',
         ReadMode $mode = ReadMode::EffectiveValue,
         string $variable = 'conf'
-    ): array
-    {
+    ): array {
         if (!in_array($area, ['contentBetweenHeaderAndFooter', 'contentBeforeHeader', 'contentAfterFooter', 'content'])) {
             throw new InvalidArgumentException("Invalid area to parse from: $area");
         }
@@ -180,9 +179,9 @@ class PhpConfigFile
      */
     private function applyLiteralCode(array $parsed, string $content, string $variable): array
     {
-        $target =& $parsed;
+        $target = & $parsed;
         if (array_key_exists($variable, $parsed) && is_array($parsed[$variable])) {
-            $target =& $parsed[$variable];
+            $target = & $parsed[$variable];
         }
 
         $tree = (new PhpParser())->parse($content);

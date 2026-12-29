@@ -8,14 +8,14 @@ declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit;
 
-use Horde\PhpConfigFile\Formatter\ClassicHordeFormatter;
+use Horde\PhpConfigFile\BooleanElement;
 use Horde\PhpConfigFile\ConfigurationSchema;
+use Horde\PhpConfigFile\Formatter\ClassicHordeFormatter;
 use Horde\PhpConfigFile\IntegerElement;
 use Horde\PhpConfigFile\LiteralCode;
 use Horde\PhpConfigFile\PhpConfigFile;
 use Horde\PhpConfigFile\ReadMode;
 use Horde\PhpConfigFile\StringElement;
-use Horde\PhpConfigFile\BooleanElement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

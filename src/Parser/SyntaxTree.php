@@ -7,9 +7,10 @@ declare(strict_types=1);
  */
 
 namespace Horde\PhpConfigFile\Parser;
+
 /**
  * Syntax tree representing the parsed PHP configuration file.
- * 
+ *
  * This tree is deliberately incomplete and purpose-built for the config file editor.
  */
 final readonly class SyntaxTree
@@ -94,7 +95,7 @@ final readonly class SyntaxTree
     {
         return array_values(array_filter(
             $this->tokens->all(),
-            static fn (Token $token): bool => $token->isTrivia()
+            static fn(Token $token): bool => $token->isTrivia()
                 && !in_array($token->id, [T_OPEN_TAG, T_CLOSE_TAG], true)
                 && $token->start >= $node->span()->start
                 && $token->span()->end <= $node->span()->end,

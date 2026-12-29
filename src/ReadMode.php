@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile;
+
 /**
  * Read Modes for PhpConfigFile:
  *
