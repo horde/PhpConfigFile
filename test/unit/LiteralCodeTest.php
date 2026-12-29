@@ -1,5 +1,8 @@
 <?php
-
+/**
+ * @author Ralf Lang <ralf.lang@horde.org>
+ * @copyright 2026 The Horde Project
+ */
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit;
@@ -10,7 +13,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use ReflectionClass;
 
 #[CoversClass(LiteralCode::class)]
-class LiteralCodeTest extends TestCase
+final class LiteralCodeTest extends TestCase
 {
     public function testConstructorStoresCode(): void
     {

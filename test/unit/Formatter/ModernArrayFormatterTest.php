@@ -1,5 +1,8 @@
 <?php
-
+/**
+ * @author Ralf Lang <ralf.lang@horde.org>
+ * @copyright 2026 The Horde Project
+ */
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit\Formatter;
@@ -10,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(ModernArrayFormatter::class)]
-class ModernArrayFormatterTest extends TestCase
+final class ModernArrayFormatterTest extends TestCase
 {
     public function testFormatSimpleArray(): void
     {

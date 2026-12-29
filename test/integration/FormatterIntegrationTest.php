@@ -1,27 +1,37 @@
 <?php
-
+/**
+ * @author Ralf Lang <ralf.lang@horde.org>
+ * @copyright 2026 The Horde Project
+ */
 declare(strict_types=1);
 
-namespace Horde\PhpConfigFile\Test\Unit\Integration;
+namespace Horde\PhpConfigFile\Test\Integration;
 
 use Horde\PhpConfigFile\PhpConfigFile;
 use Horde\PhpConfigFile\LiteralCode;
 use Horde\PhpConfigFile\Formatter\ClassicHordeFormatter;
 use Horde\PhpConfigFile\Formatter\ModernArrayFormatter;
 use PHPUnit\Framework\TestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 
 use function file_get_contents;
 use function unlink;
 use function sys_get_temp_dir;
-use function uniqid;
+use function tempnam;
 
-#[CoversNothing]
-class FormatterIntegrationTest extends TestCase
+#[CoversClass(PhpConfigFile::class)]
+#[CoversClass(ClassicHordeFormatter::class)]
+#[CoversClass(ModernArrayFormatter::class)]
+#[CoversClass(LiteralCode::class)]
+final class FormatterIntegrationTest extends TestCase
 {
     private function getTempFile(): string
     {
-        return sys_get_temp_dir() . '/phpconfigfile_test_' . uniqid() . '.php';
+        $path = tempnam(sys_get_temp_dir(), 'phpconfigfile-');
+        if ($path === false) {
+            throw new \RuntimeException('Unable to create a temporary fixture.');
+        }
+        return $path;
     }
 
     public function testWriteWithDefaultFormatterUsesModernFormat(): void
@@ -165,6 +175,31 @@ class FormatterIntegrationTest extends TestCase
 
         $this->assertEquals(42, $parsed['conf']['value']);
 
+        unlink($path);
+    }
+
+    public function testClassicWriterUpdatesManagedSourceWithoutDroppingComments(): void
+    {
+        $path = $this->getTempFile();
+        file_put_contents(
+            $path,
+            "<?php\n/* before */\n/* This file is auto-generated. Do not edit anything below this line! */\n"
+            . "// keep\n\$conf['name'] = 'old';\n"
+            . "/* This file is auto-generated. Do not edit anything above this line! */\n/* after */\n",
+        );
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $file->writeConfigFile(
+            ['conf' => ['name' => 'new', 'added' => true]],
+            new ClassicHordeFormatter(),
+        );
+
+        $this->assertSame(
+            "<?php\n/* before */\n/* This file is auto-generated. Do not edit anything below this line! */\n"
+            . "// keep\n\$conf['name'] = 'new';\n\$conf['added'] = true;\n"
+            . "/* This file is auto-generated. Do not edit anything above this line! */\n/* after */\n",
+            file_get_contents($path),
+        );
         unlink($path);
     }
 

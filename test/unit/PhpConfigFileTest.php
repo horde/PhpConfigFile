@@ -1,5 +1,8 @@
 <?php
-
+/**
+ * @author Ralf Lang <ralf.lang@horde.org>
+ * @copyright 2026 The Horde Project
+ */
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit;
@@ -8,13 +11,12 @@ use Horde\PhpConfigFile\PhpConfigFile;
 use Horde\PhpConfigFile\LiteralCode;
 use Horde\PhpConfigFile\ReadMode;
 use PHPUnit\Framework\TestCase;
-use Stringable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use InvalidArgumentException;
 use RuntimeException;
 
 #[CoversClass(PhpConfigFile::class)]
-class PhpConfigFileTest extends TestCase
+final class PhpConfigFileTest extends TestCase
 {
     public function testReadEmptyConfigFile(): void
     {
@@ -23,7 +25,7 @@ class PhpConfigFileTest extends TestCase
             footer: '/* Custom footer */'
         );
         $file->readConfigFile();
-        $this->assertEquals('', $file->getContent());
+        $this->assertEquals("<?php\n", $file->getContent());
     }
 
     public function testReadEmptyConfigFileWithComment(): void
@@ -32,7 +34,7 @@ class PhpConfigFileTest extends TestCase
             configFilePath: __DIR__ . '/../fixtures/EmptyConfigFileWithComment.php',
         );
         $file->readConfigFile();
-        $this->assertEquals('// To be done', $file->getContent());
+        $this->assertEquals("<?php\n\n// To be done\n", $file->getContent());
     }
 
     public function testReadConfigFileDefaultsAndOverridesWorkAsExpected(): void
@@ -50,6 +52,30 @@ class PhpConfigFileTest extends TestCase
         $this->assertEquals('not you the other one', $allContent['you'], 'Variable from content not overwritten by footer');
         $this->assertEquals('overwritten', $allContent['something'], 'Variable something not overwritten by footer in content');
 
+    }
+
+    public function testReadAndWritePreserveInternalPhpTags(): void
+    {
+        $source = "<?php\n\$conf['first'] = 1; ?> text <?php\n\$conf['second'] = 2;\n?>";
+        $path = $this->writeLiteralFixture($source);
+        $file = new PhpConfigFile(
+            $path,
+            formatter: new \Horde\PhpConfigFile\Formatter\ClassicHordeFormatter(),
+        );
+        $file->readConfigFile();
+
+        $this->assertSame($source, $file->getContent());
+        $parsed = $file->parseContent();
+        $this->assertSame(1, $parsed['conf']['first']);
+        $this->assertSame(2, $parsed['conf']['second']);
+
+        $file->writeConfigFile(['conf' => ['first' => 10, 'second' => 20]]);
+        $written = (string) file_get_contents($path);
+        $this->assertStringContainsString('?> text <?php', $written);
+        $this->assertStringContainsString("\$conf['first'] = 10;", $written);
+        $this->assertStringContainsString("\$conf['second'] = 20;", $written);
+
+        unlink($path);
     }
 
     public function testReadConfigFileIgnoringBeforeHeaderAndAfterFooter(): void
@@ -90,6 +116,33 @@ class PhpConfigFileTest extends TestCase
         $allContent = $file->parseContent();
         $this->assertNotEmpty($allContent['conf']['sql']['hostspec']);
         $this->assertTrue($allContent['conf']['readwritesplit']);
+    }
+
+    public function testParserExposesMarkerRegionsAsSourceSpans(): void
+    {
+        $file = new PhpConfigFile(
+            configFilePath: __DIR__ . '/../fixtures/LiteralHordeFormat.php',
+            header: '/* CONFIG START */',
+            footer: '/* CONFIG END */'
+        );
+        $file->readConfigFile();
+
+        $tree = $file->getSyntaxTree();
+        $regions = $file->getMarkerRegions();
+        $this->assertNotNull($tree);
+        $this->assertNotNull($regions);
+        $this->assertSame(
+            $file->getContentBetweenHeaderAndFooter(),
+            $regions->get('contentBetweenHeaderAndFooter')->text($tree->source)
+        );
+        $this->assertSame(
+            $file->getContentBeforeHeader(),
+            $regions->get('contentBeforeHeader')->text($tree->source)
+        );
+        $this->assertSame(
+            $file->getContentAfterFooter(),
+            $regions->get('contentAfterFooter')->text($tree->source)
+        );
     }
 
     public function testLiteralReadModePreservesExpressions(): void
@@ -170,6 +223,27 @@ PHP);
         unlink($path);
     }
 
+    public function testLiteralReadModeUsesParserForNestedArrayExpressions(): void
+    {
+        $path = $this->writeLiteralFixture(<<<'PHP'
+<?php
+$conf['cookie'] = [
+    'domain' => $_SERVER['SERVER_NAME'],
+    'path' => '/',
+];
+PHP);
+
+        $file = new PhpConfigFile($path);
+        $file->readConfigFile();
+        $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
+
+        $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['cookie']['domain']);
+        $this->assertSame("\$_SERVER['SERVER_NAME']", $parsed['conf']['cookie']['domain']->getCode());
+        $this->assertSame('/', $parsed['conf']['cookie']['path']);
+
+        unlink($path);
+    }
+
     public function testLiteralReadModeRejectsInvalidVariableName(): void
     {
         $file = new PhpConfigFile(__DIR__ . '/../fixtures/EmptyConfigFile.php');
@@ -182,7 +256,7 @@ PHP);
 
     public function testLiteralReadModeRoundTripsExpressionsAndSurroundingContent(): void
     {
-        $path = sys_get_temp_dir() . '/phpconfigfile_literal_' . uniqid() . '.php';
+        $path = $this->temporaryPath();
         copy(__DIR__ . '/../fixtures/LiteralHordeFormat.php', $path);
 
         $file = new PhpConfigFile(
@@ -265,7 +339,10 @@ PHP);
 
         $written = file_get_contents($path);
         $this->assertIsString($written);
-        $this->assertStringContainsString("\$conf['value'] = LOG_USER;", $written);
+        $this->assertStringContainsString(
+            "\$conf['value'] = LOG_USER // Keep the expression\n;",
+            $written,
+        );
 
         $file->readConfigFile();
         $this->assertSame(LOG_USER, $file->parseContent()['conf']['value']);
@@ -273,7 +350,7 @@ PHP);
         unlink($path);
     }
 
-    public function testLiteralReadModeDoesNotPreserveCompoundStrings(): void
+    public function testLiteralReadModePreservesDynamicStringExpressions(): void
     {
         $_SERVER['SERVER_NAME'] = 'literal-test-host';
         $path = $this->writeLiteralFixture(<<<'PHP'
@@ -285,7 +362,11 @@ PHP);
         $file->readConfigFile();
         $parsed = $file->parseContent(mode: ReadMode::LiteralCode);
 
-        $this->assertSame('http://literal-test-host', $parsed['conf']['value']);
+        $this->assertInstanceOf(LiteralCode::class, $parsed['conf']['value']);
+        $this->assertSame(
+            "'http://' . \$_SERVER['SERVER_NAME']",
+            $parsed['conf']['value']->getCode()
+        );
 
         unlink($path);
     }
@@ -383,8 +464,18 @@ PHP);
 
     private function writeLiteralFixture(string $content): string
     {
-        $path = sys_get_temp_dir() . '/phpconfigfile_literal_' . uniqid() . '.php';
+        $path = $this->temporaryPath();
         file_put_contents($path, $content);
+
+        return $path;
+    }
+
+    private function temporaryPath(): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'phpconfigfile-');
+        if ($path === false) {
+            throw new RuntimeException('Unable to create a temporary fixture.');
+        }
 
         return $path;
     }
