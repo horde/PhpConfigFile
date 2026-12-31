@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Horde\PhpConfigFile;
 
+/**
+ * @deprecated Use schema namespace. Will be removed in FW 7.0
+ */
 interface ParentElement extends ConfigurationElement
 {
     /**

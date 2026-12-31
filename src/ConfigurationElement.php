@@ -9,6 +9,8 @@ namespace Horde\PhpConfigFile;
  *
  * This is the root element of an OO configuration schema for Horde PhpConfigFile.
  * The design evolved from the config xml files used in Horde 3 to 6.
+ * 
+ * @deprecated Superseded by classes in Schema namespace. Will be removed in 7.0
  */
 interface ConfigurationElement
 {

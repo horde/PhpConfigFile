@@ -6,6 +6,7 @@ namespace Horde\PhpConfigFile;
 
 /**
  * A leaf element which must hold a boolean value.
+ * @deprecated Superseded by classes in Schema\ namespace. Will be removed in 7.0
  */
 class BooleanElement implements LeafElement
 {

@@ -11,6 +11,8 @@ use InvalidArgumentException;
  *
  * This is the root element of an OO configuration schema for Horde PhpConfigFile.
  * The design evolved from the config xml files used in Horde 3 to 6.
+ * 
+ * @deprecated Migrate to classes in Schema namespace. Will be removed in FW 7.0
  */
 class ConfigurationSchema implements ParentElement
 {
