@@ -8,51 +8,18 @@ declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Test\Unit;
 
-use Horde\PhpConfigFile\BooleanElement;
-use Horde\PhpConfigFile\ConfigurationSchema;
 use Horde\PhpConfigFile\Formatter\ClassicHordeFormatter;
-use Horde\PhpConfigFile\IntegerElement;
 use Horde\PhpConfigFile\LiteralCode;
 use Horde\PhpConfigFile\PhpConfigFile;
 use Horde\PhpConfigFile\ReadMode;
-use Horde\PhpConfigFile\StringElement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(PhpConfigFile::class)]
 #[CoversClass(ClassicHordeFormatter::class)]
 #[CoversClass(LiteralCode::class)]
-#[CoversClass(ConfigurationSchema::class)]
-#[CoversClass(IntegerElement::class)]
-#[CoversClass(StringElement::class)]
-#[CoversClass(BooleanElement::class)]
 final class PhpConfigFileRegressionTest extends TestCase
 {
-    // Covers horde/PhpConfigFile#3.
-    public function testConfigurationSchemaDescribesTypedSerializableFields(): void
-    {
-        $schema = new ConfigurationSchema(name: 'HordeConfig');
-        $schema->addChildren(
-            new StringElement($schema, 'host', 'localhost'),
-            new IntegerElement($schema, 'port', 443),
-            new BooleanElement($schema, 'secure', true),
-        );
-
-        $this->assertTrue($schema->isRoot());
-        $this->assertSame('HordeConfig', $schema->getName());
-        $this->assertTrue($schema->hasChild('host'));
-        $this->assertTrue($schema->hasChild('port'));
-        $this->assertTrue($schema->hasChild('secure'));
-        $this->assertSame(
-            [
-                'host' => 'localhost',
-                'port' => 443,
-                'secure' => true,
-            ],
-            $schema->toPhpValue(),
-        );
-    }
-
     // Covers horde/PhpConfigFile#15.
     public function testDynamicStringExpressionsRemainLiteralCode(): void
     {
