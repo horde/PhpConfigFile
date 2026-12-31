@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Horde\PhpConfigFile;
 
+/**
+ * @deprecated use Schema namespace. Remove in FW 7.0
+ */
 interface LeafElement extends ConfigurationElement
 {
     /**

@@ -8,6 +8,8 @@ use Stringable;
 
 /**
  * Model a string element in a configuration php file.
+ *
+ * @deprecated: Will be removed in FW 7.0 release. Use Schema namespace instead.
  */
 class StringElement implements LeafElement
 {

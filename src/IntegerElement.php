@@ -6,6 +6,8 @@ namespace Horde\PhpConfigFile;
 
 /**
  * A leaf element which must hold an integer value.
+ * 
+ * @deprecated use Schema namespace. Will be removed in FW 7.0
  */
 class IntegerElement implements LeafElement
 {

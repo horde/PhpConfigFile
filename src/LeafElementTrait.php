@@ -6,6 +6,9 @@ namespace Horde\PhpConfigFile;
 
 use InvalidArgumentException;
 
+/**
+ * @deprecated Use Schema namespace. Will be removed in FW 7.0
+ */
 trait LeafElementTrait
 {
     private ?ParentElement $parent = null;
