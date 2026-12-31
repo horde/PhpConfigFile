@@ -1,5 +1,16 @@
 <?php
 
+
+/**
+ * Copyright 2025-2026 The Horde Project (https://www.horde.org/)
+ *
+ * See the enclosed file LICENSE for license information (LGPL-2.1-only). If you
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
+ *
+ * @author   Ralf Lang <ralf.lang@ralf-lang.de>
+ * @license  https://www.horde.org/licenses/lgpl21 LGPL-2.1-only
+ */
+
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile;
@@ -9,7 +20,7 @@ namespace Horde\PhpConfigFile;
  *
  * This is the root element of an OO configuration schema for Horde PhpConfigFile.
  * The design evolved from the config xml files used in Horde 3 to 6.
- * 
+ *
  * @deprecated Superseded by classes in Schema namespace. Will be removed in 7.0
  */
 interface ConfigurationElement

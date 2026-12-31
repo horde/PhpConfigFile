@@ -1,5 +1,16 @@
 <?php
 
+
+/**
+ * Copyright 2026 The Horde Project (https://www.horde.org/)
+ *
+ * See the enclosed file LICENSE for license information (LGPL-2.1-only). If you
+ * did not receive this file, see https://www.horde.org/licenses/lgpl21.
+ *
+ * @author   Ralf Lang <ralf.lang@ralf-lang.de>
+ * @license  https://www.horde.org/licenses/lgpl21 LGPL-2.1-only
+ */
+
 declare(strict_types=1);
 
 /**
@@ -92,7 +103,7 @@ class PropertyMetadata implements JsonSerializable
     public function normalizeValue(mixed $value): mixed
     {
         if ($this->type === FieldType::MULTI_ENUM && is_array($value)) {
-            return array_map(fn ($item) => is_string($item) ? ($this->aliases[$item] ?? $item) : $item, $value);
+            return array_map(fn($item) => is_string($item) ? ($this->aliases[$item] ?? $item) : $item, $value);
         }
         return is_string($value) ? ($this->aliases[$value] ?? $value) : $value;
     }

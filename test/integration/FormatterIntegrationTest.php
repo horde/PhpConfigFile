@@ -14,6 +14,7 @@ use Horde\PhpConfigFile\LiteralCode;
 use Horde\PhpConfigFile\PhpConfigFile;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 use function file_get_contents;
 use function sys_get_temp_dir;
@@ -30,7 +31,7 @@ final class FormatterIntegrationTest extends TestCase
     {
         $path = tempnam(sys_get_temp_dir(), 'phpconfigfile-');
         if ($path === false) {
-            throw new \RuntimeException('Unable to create a temporary fixture.');
+            throw new RuntimeException('Unable to create a temporary fixture.');
         }
         return $path;
     }
