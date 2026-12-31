@@ -27,7 +27,7 @@ final class PhpParserTest extends TestCase
 
         $this->assertSame($source, $tree->source->value());
         $this->assertSame($source, $tree->text(
-            new \Horde\PhpConfigFile\Parser\SourceSpan(0, strlen($source))
+            new SourceSpan(0, strlen($source))
         ));
         $this->assertSame([], $tree->diagnostics);
         $this->assertCount(1, $tree->statements);

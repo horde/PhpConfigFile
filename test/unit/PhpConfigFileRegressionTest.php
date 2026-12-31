@@ -14,6 +14,7 @@ use Horde\PhpConfigFile\PhpConfigFile;
 use Horde\PhpConfigFile\ReadMode;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 #[CoversClass(PhpConfigFile::class)]
 #[CoversClass(ClassicHordeFormatter::class)]
@@ -196,7 +197,7 @@ final class PhpConfigFileRegressionTest extends TestCase
     {
         $path = tempnam(sys_get_temp_dir(), 'phpconfigfile-');
         if ($path === false) {
-            throw new \RuntimeException('Unable to create a temporary fixture.');
+            throw new RuntimeException('Unable to create a temporary fixture.');
         }
         file_put_contents($path, $source);
 
