@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 namespace Horde\PhpConfigFile\Parser;
+use ParseError;
 
 final class ExpressionParser
 {
@@ -31,6 +32,10 @@ final class ExpressionParser
      */
     private function parseTokens(array $tokens): ExpressionNode
     {
+        if ($tokens === []) {
+            throw new ParseError('Expected an expression');
+        }
+
         if ($this->isWrapped($tokens)) {
             $inner = array_slice($tokens, 1, -1);
             return new ExpressionNode(
@@ -46,6 +51,7 @@ final class ExpressionParser
         $ternary = $this->findTernary($tokens);
         if ($ternary !== null) {
             [$question, $colon] = $ternary;
+            $condition = $this->parseTokens(array_slice($tokens, 0, $question));
             return new ExpressionNode(
                 span: new SourceSpan(
                     $tokens[0]->start,
@@ -54,8 +60,10 @@ final class ExpressionParser
                 kind: 'ternary',
                 operator: '?:',
                 children: [
-                    $this->parseTokens(array_slice($tokens, 0, $question)),
-                    $this->parseTokens(array_slice($tokens, $question + 1, $colon - $question - 1)),
+                    $condition,
+                    $colon === $question + 1
+                        ? $condition
+                        : $this->parseTokens(array_slice($tokens, $question + 1, $colon - $question - 1)),
                     $this->parseTokens(array_slice($tokens, $colon + 1)),
                 ],
             );
