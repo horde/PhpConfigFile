@@ -51,18 +51,21 @@ class ClassicHordeFormatter implements ConfigFormatterInterface
      * Update an existing classic source while preserving untouched bytes.
      *
      * @param array<string, mixed> $config
+     * @param list<list<string|int>> $removedPaths
      */
     public function formatSource(
         SyntaxTree $tree,
         array $config,
         string $variable = 'conf',
         ?InsertionPolicy $insertionPolicy = null,
+        array $removedPaths = [],
     ): string {
         return (new ClassicHordeSourceWriter($this))->write(
             $tree,
             $config,
             $variable,
             $insertionPolicy,
+            $removedPaths,
         );
     }
 

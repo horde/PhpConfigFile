@@ -20,6 +20,7 @@ use JsonSerializable;
 /**
  * A section structure inside a Config Schema.
  *
+ * Sections are logical groupings, invisible in the rendered PHP file.
  */
 final class ConfigSection implements JsonSerializable
 {
@@ -50,6 +51,29 @@ final class ConfigSection implements JsonSerializable
         );
     }
 
+    public function withFallback(self $fallback): self
+    {
+        $fallbackFields = [];
+        foreach ($fallback->fields as $field) {
+            $fallbackFields[$field->name] = $field;
+        }
+
+        $fields = [];
+        foreach ($this->fields as $field) {
+            if (isset($fallbackFields[$field->name])) {
+                $field = $field->withFallback($fallbackFields[$field->name]);
+                unset($fallbackFields[$field->name]);
+            }
+            $fields[] = $field;
+        }
+
+        return new self(
+            $this->name,
+            $this->description !== '' ? $this->description : $fallback->description,
+            [...$fields, ...array_values($fallbackFields)],
+        );
+    }
+
     public function getField(string $name): ?PropertyMetadata
     {
         return $this->getFieldPath(explode('.', $name));
@@ -75,6 +99,11 @@ final class ConfigSection implements JsonSerializable
             }
             if ($field->conditionalFields === null) {
                 return null;
+            }
+            $unset = (new self($this->name, $this->description, $field->conditionalFields->getFieldsForCase(null)))
+                ->getFieldPath($parts);
+            if ($unset !== null) {
+                return $unset;
             }
             foreach ($field->conditionalFields->getCases() as $case) {
                 $nested = (new self($this->name, $this->description, $field->conditionalFields->getFieldsForCase($case)))

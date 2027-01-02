@@ -18,9 +18,15 @@ namespace Horde\PhpConfigFile\Schema;
 use InvalidArgumentException;
 
 /**
- * Rebuilds schema objects from their JSON representation as decoded into arrays.
+ * Build schema objects from array data
  *
- * Custom validation rules are not part of that representation.
+ * A schema can be dumped to a wire format such as JSON or YAML.
+ * After unserializinging these transport formats to array, this hydrator
+ * converts them back to a static schema.
+ * This process eliminates custom validation rules and turns runtime options into unconditional options.
+ *
+ * The hydrator allows client-side php code to validate input before sending it over the wire
+ * or to provide context help on legal values.
  */
 final class SchemaHydrator
 {
@@ -31,6 +37,7 @@ final class SchemaHydrator
             $this->name($data),
             $data['description'] ?? '',
             array_map($this->section(...), array_values($data['sections'] ?? [])),
+            $this->fields($data['fields'] ?? []),
         );
     }
 
@@ -58,13 +65,20 @@ final class SchemaHydrator
             default: $data['default'] ?? null,
             options: $data['options'] ?? [],
             conditionalFields: isset($data['conditionalFields'])
-                ? new ConditionalFields(array_map($this->fields(...), $data['conditionalFields']))
+                ? new ConditionalFields(
+                    array_map($this->fields(...), $data['conditionalFields']),
+                    [],
+                    $this->fields($data['unsetConditionalFields'] ?? []),
+                )
                 : null,
             objectFields: $this->fields($data['fields'] ?? []),
             aliases: $data['aliases'] ?? [],
             optionsSource: $data['optionsSource'] ?? null,
             strictOptions: $data['strict'] ?? true,
+            optionsResolved: $data['optionsResolved'] ?? false,
             unavailable: $data['unavailable'] ?? [],
+            allowUnset: $data['allowUnset'] ?? false,
+            nativeBooleans: $data['nativeBooleans'] ?? false,
         );
     }
 

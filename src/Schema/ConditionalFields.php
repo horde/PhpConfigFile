@@ -50,6 +50,7 @@ class ConditionalFields implements JsonSerializable
     public function __construct(
         private readonly array $cases = [],
         private readonly array $aliases = [],
+        private readonly array $unsetFields = [],
     ) {}
 
     public function withAliases(array $aliases): self
@@ -57,7 +58,7 @@ class ConditionalFields implements JsonSerializable
         if ($aliases === []) {
             return $this;
         }
-        return new self($this->cases, $aliases + $this->aliases);
+        return new self($this->cases, $aliases + $this->aliases, $this->unsetFields);
     }
 
     /**
@@ -76,12 +77,52 @@ class ConditionalFields implements JsonSerializable
                 $this->cases
             ),
             $this->aliases,
+            array_map(
+                static fn(PropertyMetadata $field): PropertyMetadata => $field->withOptions($provider),
+                $this->unsetFields,
+            ),
         );
     }
 
-    public function getFieldsForCase(string $caseValue): array
+    public function withFallback(self $fallback): self
     {
+        $cases = $this->cases;
+        foreach ($fallback->cases as $case => $fields) {
+            if (isset($cases[$case])) {
+                $cases[$case] = (new ConfigSection('', '', $cases[$case]))
+                    ->withFallback(new ConfigSection('', '', $fields))
+                    ->getFields();
+            } else {
+                $cases[$case] = $fields;
+            }
+        }
+        $unsetFields = (new ConfigSection('', '', $this->unsetFields))
+            ->withFallback(new ConfigSection('', '', $fallback->unsetFields))
+            ->getFields();
+        return new self($cases, $this->aliases + $fallback->aliases, $unsetFields);
+    }
+
+    public function getFieldsForCase(?string $caseValue): array
+    {
+        if ($caseValue === null) {
+            return $this->unsetFields;
+        }
         return $this->cases[$this->aliases[$caseValue] ?? $caseValue] ?? [];
+    }
+
+    /** 
+     * Get all unset fields.
+     *
+     * @return array<PropertyMetadata> 
+     */
+    public function getUnsetFields(): array
+    {
+        return $this->unsetFields;
+    }
+
+    public function hasUnsetFields(): bool
+    {
+        return $this->unsetFields !== [];
     }
 
     /**
