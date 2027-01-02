@@ -47,12 +47,14 @@ final class ClassicHordeSourceWriter
 
     /**
      * @param array<string, mixed> $config
+     * @param list<list<string|int>> $removedPaths
      */
     public function write(
         SyntaxTree $tree,
         array $config,
         string $variable = 'conf',
         ?InsertionPolicy $insertionPolicy = null,
+        array $removedPaths = [],
     ): string {
         $values = $config[$variable] ?? $config;
         if (!is_array($values)) {
@@ -69,8 +71,12 @@ final class ClassicHordeSourceWriter
             if ($path === null) {
                 continue;
             }
+            if ($this->overlapsRemovedPath($path, $removedPaths)) {
+                $edits[] = TextEdit::delete($info->node->span());
+                continue;
+            }
             $id = $this->pathId($path);
-            if (!isset($leaves[$id]) || isset($written[$id])) {
+            if (!isset($leaves[$id])) {
                 continue;
             }
             $edits[] = TextEdit::replace(
@@ -151,6 +157,21 @@ final class ClassicHordeSourceWriter
             unset($target);
         }
         return $result;
+    }
+
+    /**
+     * @param list<string|int> $path
+     * @param list<list<string|int>> $removedPaths
+     */
+    private function overlapsRemovedPath(array $path, array $removedPaths): bool
+    {
+        foreach ($removedPaths as $removedPath) {
+            $sharedLength = min(count($path), count($removedPath));
+            if (array_slice($path, 0, $sharedLength) === array_slice($removedPath, 0, $sharedLength)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @param list<string|int> $path */

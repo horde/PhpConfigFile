@@ -254,10 +254,14 @@ class PhpConfigFile
      * Write the config file with the given array
      * @param array<mixed> $config The config array to write
      * @param ConfigFormatterInterface|null $formatter Optional formatter override
+     * @param list<list<string|int>> $removedPaths Paths to remove from a php configuration
      * @return self
      */
-    public function writeConfigFile(array $config, ?ConfigFormatterInterface $formatter = null): self
-    {
+    public function writeConfigFile(
+        array $config,
+        ?ConfigFormatterInterface $formatter = null,
+        array $removedPaths = [],
+    ): self {
         // Determine which formatter to use (priority: parameter > constructor > default)
         $activeFormatter = $formatter
             ?? $this->defaultFormatter
@@ -270,7 +274,7 @@ class PhpConfigFile
                 || strpos($this->content, (string) $this->footer) !== false;
             $managedContent = $hasMarkers ? $this->contentBetweenHeaderAndFooter : $this->content;
             $managedTree = (new PhpParser())->parse($managedContent);
-            $formattedContent = $activeFormatter->formatSource($managedTree, $config);
+            $formattedContent = $activeFormatter->formatSource($managedTree, $config, removedPaths: $removedPaths);
             $sourcePreservingWholeFile = !$hasMarkers;
         }
         if ($sourcePreservingWholeFile) {

@@ -52,8 +52,11 @@ class PropertyMetadata implements JsonSerializable
      * @param array<PropertyMetadata> $objectFields Fields for OBJECT values
      * @param array<string, string> $aliases Alternative values mapped to canonical values
      * @param string|null $optionsSource Name of runtime options, see OptionProvider
-     * @param bool $strictOptions Whether values outside the runtime options are rejected
+     * @param bool $strictOptions True: Values outside the runtime options are rejected
+     * @param bool $optionsResolved True: Runtime option source was resolved
      * @param array<string, string> $unavailable Options which cannot work here with the reason
+     * @param bool $allowUnset True: A null selection is a valid explicit choice
+     * @param bool $nativeBooleans Convert the strings "true" and "false" to booleans
      */
     public function __construct(
         public readonly string $name,
@@ -68,7 +71,10 @@ class PropertyMetadata implements JsonSerializable
         public readonly array $aliases = [],
         public readonly ?string $optionsSource = null,
         public readonly bool $strictOptions = true,
+        public readonly bool $optionsResolved = false,
         public readonly array $unavailable = [],
+        public readonly bool $allowUnset = false,
+        public readonly bool $nativeBooleans = false,
     ) {
         $this->conditionalFields = $conditionalFields?->withAliases($aliases);
     }
@@ -79,8 +85,13 @@ class PropertyMetadata implements JsonSerializable
     public function withOptions(OptionProvider $provider): self
     {
         $options = $this->options;
+        $optionsResolved = $this->optionsResolved;
         if ($this->optionsSource !== null) {
-            $options += $provider->getOptions($this->optionsSource) ?? [];
+            $providedOptions = $provider->getOptions($this->optionsSource);
+            if ($providedOptions !== null) {
+                $options += $providedOptions;
+                $optionsResolved = true;
+            }
         }
 
         return new self(
@@ -96,7 +107,42 @@ class PropertyMetadata implements JsonSerializable
             $this->aliases,
             $this->optionsSource,
             $this->strictOptions,
+            $optionsResolved,
             $this->unavailable,
+            $this->allowUnset,
+            $this->nativeBooleans,
+        );
+    }
+
+    public function withFallback(self $fallback): self
+    {
+        $conditionalFields = match (true) {
+            $this->conditionalFields !== null && $fallback->conditionalFields !== null
+                => $this->conditionalFields->withFallback($fallback->conditionalFields),
+            $this->conditionalFields !== null => $this->conditionalFields,
+            default => $fallback->conditionalFields,
+        };
+        $objectFields = (new ConfigSection('', '', $this->objectFields))
+            ->withFallback(new ConfigSection('', '', $fallback->objectFields))
+            ->getFields();
+
+        return new self(
+            $this->name,
+            $this->type,
+            $this->description !== '' ? $this->description : $fallback->description,
+            $this->required,
+            $this->default ?? $fallback->default,
+            $fallback->options + $this->options,
+            $conditionalFields,
+            [...$fallback->validationRules, ...$this->validationRules],
+            $objectFields,
+            $this->aliases + $fallback->aliases,
+            $this->optionsSource ?? $fallback->optionsSource,
+            $this->strictOptions,
+            $this->optionsResolved || $fallback->optionsResolved,
+            $this->unavailable + $fallback->unavailable,
+            $this->allowUnset || $fallback->allowUnset,
+            $this->nativeBooleans,
         );
     }
 
@@ -105,7 +151,23 @@ class PropertyMetadata implements JsonSerializable
         if ($this->type === FieldType::MULTI_ENUM && is_array($value)) {
             return array_map(fn($item) => is_string($item) ? ($this->aliases[$item] ?? $item) : $item, $value);
         }
-        return is_string($value) ? ($this->aliases[$value] ?? $value) : $value;
+        if (!is_string($value)) {
+            return $value;
+        }
+        $value = $this->aliases[$value] ?? $value;
+        if ($this->type === FieldType::INTEGER && $this->options !== []
+            && preg_match('/^-?(?:0|[1-9][0-9]*)$/D', $value) === 1
+            && filter_var($value, FILTER_VALIDATE_INT) !== false) {
+            return (int) $value;
+        }
+        if ($this->nativeBooleans) {
+            return match ($value) {
+                'true' => true,
+                'false' => false,
+                default => $value,
+            };
+        }
+        return $value;
     }
 
     /**
@@ -117,7 +179,14 @@ class PropertyMetadata implements JsonSerializable
         $errors = [];
 
         // Check if required field is missing
-        if ($this->required && ($value === null || $value === '')) {
+        $emptyOptionAllowed = $value === ''
+            && in_array($this->type, [FieldType::ENUM, FieldType::SWITCH], true)
+            && array_key_exists('', $this->options)
+            && !array_key_exists('', $this->unavailable);
+        if ($this->required
+            && ($value === null || $value === '')
+            && !($value === null && $this->allowUnset)
+            && !$emptyOptionAllowed) {
             $errors[] = "Property '{$this->name}' is required but not provided";
             return new ValidationResult($errors);
         }
@@ -213,6 +282,8 @@ class PropertyMetadata implements JsonSerializable
     {
         if (!is_int($value) && !is_numeric($value)) {
             $errors[] = "Property '{$this->name}' must be an integer, got: " . gettype($value);
+        } elseif ($this->options !== [] && (!is_int($value) || !$this->acceptsOption($value))) {
+            $errors[] = "Property '{$this->name}' must be one of: " . implode(', ', array_keys($this->options));
         }
     }
 
@@ -257,7 +328,7 @@ class PropertyMetadata implements JsonSerializable
         }
 
         foreach ($value as $item) {
-            if (!$this->acceptsOption($item)) {
+            if (!is_string($item) && !is_int($item) || !$this->acceptsOption($item)) {
                 $errors[] = "Property '{$this->name}' contains invalid value: {$item}";
             }
         }
@@ -266,10 +337,13 @@ class PropertyMetadata implements JsonSerializable
     private function acceptsOption(int|string $value): bool
     {
         // Runtime options which are only suggestions or unresolved do not restrict.
-        if ($this->optionsSource !== null && (!$this->strictOptions || $this->options === [])) {
+        if ($this->optionsSource !== null && !$this->strictOptions) {
             return true;
         }
-        return isset($this->options[$value]);
+        if ($this->optionsSource !== null && !$this->optionsResolved && $this->options === []) {
+            return true;
+        }
+        return array_key_exists($value, $this->options) && !array_key_exists($value, $this->unavailable);
     }
 
     /**
@@ -296,6 +370,9 @@ class PropertyMetadata implements JsonSerializable
 
         if ($this->conditionalFields !== null) {
             $data['conditionalFields'] = $this->conditionalFields;
+            if ($this->conditionalFields->hasUnsetFields()) {
+                $data['unsetConditionalFields'] = $this->conditionalFields->getUnsetFields();
+            }
         }
         if ($this->aliases !== []) {
             $data['aliases'] = $this->aliases;
@@ -306,9 +383,16 @@ class PropertyMetadata implements JsonSerializable
         if ($this->optionsSource !== null) {
             $data['optionsSource'] = $this->optionsSource;
             $data['strict'] = $this->strictOptions;
+            $data['optionsResolved'] = $this->optionsResolved;
         }
         if ($this->unavailable !== []) {
             $data['unavailable'] = $this->unavailable;
+        }
+        if ($this->allowUnset) {
+            $data['allowUnset'] = true;
+        }
+        if ($this->nativeBooleans) {
+            $data['nativeBooleans'] = true;
         }
 
         return $data;
