@@ -49,6 +49,18 @@ final class ClassicHordeFormatterTest extends TestCase
         );
     }
 
+    public function testSourceWriterDeletesAssignmentsForRemovedConfigKeys(): void
+    {
+        $source = "<?php\n\$conf['spell']['driver'] = 'aspell';\n";
+        $tree = (new PhpParser())->parse($source);
+        $result = (new ClassicHordeFormatter())->formatSource($tree, [
+            'conf' => ['spell' => []],
+        ], removedPaths: [['spell', 'driver']]);
+
+        $this->assertStringNotContainsString("\$conf['spell']['driver']", $result);
+        $this->assertStringContainsString("\$conf['spell'] = [];", $result);
+    }
+
     public function testSourceWriterSupportsBeforeAndAfterInsertionPolicies(): void
     {
         $tree = (new PhpParser())->parse(
